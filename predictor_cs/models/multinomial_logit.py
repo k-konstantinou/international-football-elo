@@ -11,8 +11,7 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from predictor_cs.metrics import LABELS
-from predictor_cs.models.base import Model, build_features
+from predictor_cs.models.base import Model, build_features, reorder_proba
 
 
 class MultinomialLogitModel(Model):
@@ -28,8 +27,4 @@ class MultinomialLogitModel(Model):
 
     def predict_proba(self, match_table: pd.DataFrame) -> np.ndarray:
         X = build_features(match_table)
-        proba = self.clf.predict_proba(X)
-        # sklearn orders columns by self.clf.classes_ (alphabetical: A, D, H
-        # by luck here, but reorder explicitly to not depend on that).
-        col_idx = [list(self.clf.classes_).index(label) for label in LABELS]
-        return proba[:, col_idx]
+        return reorder_proba(self.clf, self.clf.predict_proba(X))

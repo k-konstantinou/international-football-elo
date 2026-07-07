@@ -16,6 +16,20 @@ import pandas as pd
 
 from predictor_cs.config import tournament_tier, TOURNAMENT_TIERS, TOURNAMENT_TIER_REFERENCE
 from predictor_cs.confederation import get_confederation, ALL_CONFEDERATIONS
+from predictor_cs.metrics import LABELS
+
+
+def reorder_proba(clf, proba: np.ndarray) -> np.ndarray:
+    """Reorder an sklearn classifier's predict_proba output columns into
+    metrics.LABELS order ([A, D, H]).
+
+    sklearn orders probability columns by `clf.classes_` (alphabetical),
+    which only happens to match LABELS by luck for these labels -- reorder
+    explicitly so nothing depends on that coincidence. Shared by every
+    sklearn-based model and the stacked ensemble.
+    """
+    col_idx = [list(clf.classes_).index(label) for label in LABELS]
+    return proba[:, col_idx]
 
 # Fatigue only meaningfully differentiates two teams within a short window
 # (playing again after 3 days vs. 10 days matters; 200 vs. 300 days doesn't).

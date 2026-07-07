@@ -15,7 +15,8 @@ from sklearn.linear_model import LogisticRegression
 from predictor_cs.config import EloConfig, FormConfig, AttackDefenseConfig
 from predictor_cs.data_loading import load_clean_matches
 from predictor_cs.validation import walk_forward_folds
-from predictor_cs.metrics import evaluate_all, LABELS
+from predictor_cs.metrics import evaluate_all
+from predictor_cs.models.base import reorder_proba
 from predictor_cs.models.naive_elo import NaiveEloModel
 from predictor_cs.models.multinomial_logit import MultinomialLogitModel
 from predictor_cs.models.ordinal_logit import OrdinalLogitModel
@@ -51,9 +52,7 @@ def _fit_stacker(X_meta: np.ndarray, y_meta: np.ndarray) -> LogisticRegression:
 
 
 def _stacker_predict_proba(clf: LogisticRegression, X_meta: np.ndarray) -> np.ndarray:
-    proba = clf.predict_proba(X_meta)
-    col_idx = [list(clf.classes_).index(label) for label in LABELS]
-    return proba[:, col_idx]
+    return reorder_proba(clf, clf.predict_proba(X_meta))
 
 
 def main():
