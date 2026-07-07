@@ -96,24 +96,38 @@
 
       <div class="section">
         <h3>Outcome probabilities</h3>
-        <div class="bar-row">
-          <span class="bar-label">Home win</span>
-          <div class="bar-track"><div class="bar-fill home-fill" id="p-home-bar"></div></div>
-          <span class="bar-pct" id="p-home-pct"></span>
-          <span class="bar-band" id="p-home-band"></span>
+        <div class="outcome-layout">
+          <div class="donut-wrap">
+            <svg id="wdl-donut" viewBox="0 0 120 120" aria-hidden="true"></svg>
+            <div class="donut-center" id="donut-center"></div>
+          </div>
+          <div class="outcome-bars">
+            <div class="bar-row">
+              <span class="bar-label">Home win</span>
+              <div class="bar-track"><div class="bar-fill home-fill" id="p-home-bar"></div></div>
+              <span class="bar-pct" id="p-home-pct"></span>
+              <span class="bar-band" id="p-home-band"></span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Draw</span>
+              <div class="bar-track"><div class="bar-fill draw-fill" id="p-draw-bar"></div></div>
+              <span class="bar-pct" id="p-draw-pct"></span>
+              <span class="bar-band" id="p-draw-band"></span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-label">Away win</span>
+              <div class="bar-track"><div class="bar-fill away-fill" id="p-away-bar"></div></div>
+              <span class="bar-pct" id="p-away-pct"></span>
+              <span class="bar-band" id="p-away-band"></span>
+            </div>
+          </div>
         </div>
-        <div class="bar-row">
-          <span class="bar-label">Draw</span>
-          <div class="bar-track"><div class="bar-fill draw-fill" id="p-draw-bar"></div></div>
-          <span class="bar-pct" id="p-draw-pct"></span>
-          <span class="bar-band" id="p-draw-band"></span>
-        </div>
-        <div class="bar-row">
-          <span class="bar-label">Away win</span>
-          <div class="bar-track"><div class="bar-fill away-fill" id="p-away-bar"></div></div>
-          <span class="bar-pct" id="p-away-pct"></span>
-          <span class="bar-band" id="p-away-band"></span>
-        </div>
+      </div>
+
+      <div class="section">
+        <h3 id="heatmap-heading">Scoreline probabilities</h3>
+        <div id="heatmap"></div>
+        <p class="axis-caption"><span id="heatmap-home-team"></span> goals (rows) × <span id="heatmap-away-team"></span> goals (columns)</p>
       </div>
 
       <div class="section two-col">

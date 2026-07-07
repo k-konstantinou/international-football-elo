@@ -19,10 +19,11 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from predictor_cs.config import EloConfig, FormConfig, AttackDefenseConfig
+from predictor_cs.config import EloConfig, FormConfig, AttackDefenseConfig, tournament_tier
 from predictor_cs.data_loading import load_clean_matches
 from predictor_cs.features import run_features, FeatureResult
 from predictor_cs.models.dixon_coles import DixonColesModel
+from predictor_cs.scoreline import score_matrix, score_grid
 
 
 @dataclass
@@ -107,6 +108,13 @@ def predict_match(
     p_away, p_draw, p_home = history.model.predict_proba(result.match_table)[0]
     scorelines = history.model.predict_scorelines(result.match_table, top_k=top_k).iloc[0]
 
+    # Full scoreline grid for the heatmap, using the same tier-specific rho
+    # the model's own predictions use.
+    rho = history.model.rho_for_tier(tournament_tier(tournament))
+    matrix = score_matrix(
+        row["mu_home"], row["mu_away"], rho, history.attack_defense_config.max_goals
+    )
+
     return {
         "home_team": home_team,
         "away_team": away_team,
@@ -122,6 +130,7 @@ def predict_match(
         "p_draw": p_draw,
         "p_away_win": p_away,
         "top_scorelines": scorelines["top_scorelines"],
+        "score_grid": score_grid(matrix),
     }
 
 

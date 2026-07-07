@@ -25,6 +25,99 @@ function pct(x) {
   return Math.round(x * 100) + "%";
 }
 
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ---- W/D/L donut (inline SVG) ----
+function drawDonut(pHome, pDraw, pAway) {
+  const svg = document.getElementById("wdl-donut");
+  const r = 45;
+  const c = 2 * Math.PI * r;
+  const segs = [
+    { frac: pHome, color: cssVar("--home") },
+    { frac: pDraw, color: cssVar("--draw") },
+    { frac: pAway, color: cssVar("--away") },
+  ];
+  let offset = 0;
+  svg.innerHTML = "";
+  for (const s of segs) {
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", 60);
+    circle.setAttribute("cy", 60);
+    circle.setAttribute("r", r);
+    circle.setAttribute("fill", "none");
+    circle.setAttribute("stroke", s.color);
+    circle.setAttribute("stroke-width", 16);
+    circle.setAttribute("stroke-dasharray", `${s.frac * c} ${c}`);
+    circle.setAttribute("stroke-dashoffset", -offset * c);
+    svg.appendChild(circle);
+    offset += s.frac;
+  }
+  // Center label: the single most likely outcome.
+  const outcomes = [
+    { p: pHome, label: "Home win" },
+    { p: pDraw, label: "Draw" },
+    { p: pAway, label: "Away win" },
+  ].sort((a, b) => b.p - a.p);
+  document.getElementById("donut-center").innerHTML =
+    `<span class="donut-top">${pct(outcomes[0].p)}</span>` +
+    `<span class="donut-sub">${outcomes[0].label}</span>`;
+}
+
+// ---- Scoreline heatmap (CSS grid) ----
+function drawHeatmap(grid, homeTeam, awayTeam) {
+  const container = document.getElementById("heatmap");
+  container.innerHTML = "";
+  const rows = grid.home_axis;
+  const cols = grid.away_axis;
+  container.style.gridTemplateColumns = `auto repeat(${cols.length}, minmax(30px, 1fr))`;
+
+  const byKey = {};
+  let maxProb = 0;
+  let peakKey = null;
+  for (const cell of grid.cells) {
+    byKey[`${cell.home}-${cell.away}`] = cell.prob;
+    if (cell.prob > maxProb) { maxProb = cell.prob; peakKey = `${cell.home}-${cell.away}`; }
+  }
+
+  const homeC = cssVar("--home"), drawC = cssVar("--draw"), awayC = cssVar("--away");
+  const mk = (cls, text) => {
+    const d = document.createElement("div");
+    d.className = "hm-cell " + cls;
+    d.textContent = text;
+    return d;
+  };
+
+  // Header row: empty corner + away-goal column labels.
+  container.appendChild(mk("hm-corner", ""));
+  for (const a of cols) container.appendChild(mk("hm-axis", a));
+
+  for (const h of rows) {
+    container.appendChild(mk("hm-axis", h)); // row label = home goals
+    for (const a of cols) {
+      const p = byKey[`${h}-${a}`] || 0;
+      const region = h > a ? homeC : h < a ? awayC : drawC;
+      const alpha = maxProb > 0 ? 0.1 + 0.9 * (p / maxProb) : 0;
+      let cls = h === a ? "hm-draw" : "";
+      if (`${h}-${a}` === peakKey && p > 0) cls += " hm-peak";
+      const cell = mk(cls, p >= 0.03 ? Math.round(p * 100) : "");
+      cell.style.background = mixColor(region, alpha);
+      container.appendChild(cell);
+    }
+  }
+
+  document.getElementById("heatmap-home-team").textContent = homeTeam;
+  document.getElementById("heatmap-away-team").textContent = awayTeam;
+}
+
+// Blend a hex color over the card background at the given alpha.
+function mixColor(hex, alpha) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+}
+
 function setBar(elId, fraction) {
   document.getElementById(elId).style.width = pct(fraction);
 }
@@ -108,6 +201,9 @@ function renderResult(data) {
   document.getElementById("p-draw-pct").textContent = pct(data.p_draw);
   document.getElementById("p-away-pct").textContent = pct(data.p_away_win);
 
+  drawDonut(data.p_home_win, data.p_draw, data.p_away_win);
+  if (data.score_grid) drawHeatmap(data.score_grid, data.home_team, data.away_team);
+
   if (isLive) {
     // In the band slot, show how each probability has moved since kickoff.
     setKickoffDelta("p-home-band", data.p_home_win, data.pre_p_home_win);
@@ -121,6 +217,7 @@ function renderResult(data) {
     document.getElementById("form").textContent =
       `${data.current_home}-${data.current_away}  (${Math.round(data.minutes_played)}' played)`;
     document.getElementById("scorelines-heading").textContent = "Most likely final scorelines";
+    document.getElementById("heatmap-heading").textContent = "Final scoreline probabilities";
   } else {
     const u = data.uncertainty;
     setBand("p-home-band", u && u.p_home_win);
@@ -134,6 +231,7 @@ function renderResult(data) {
     document.getElementById("form").textContent =
       `${data.home_team}: ${pct(data.home_form_winrate)}  ·  ${data.away_team}: ${pct(data.away_form_winrate)}`;
     document.getElementById("scorelines-heading").textContent = "Most likely scorelines";
+    document.getElementById("heatmap-heading").textContent = "Scoreline probabilities";
   }
 
   const tbody = document.querySelector("#scorelines tbody");

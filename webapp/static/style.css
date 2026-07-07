@@ -247,6 +247,80 @@ button:active { transform: translateY(1px); }
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Outcome layout: donut + bars ---- */
+.outcome-layout {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+.outcome-bars { flex: 1; min-width: 0; }
+
+.donut-wrap {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+#wdl-donut { width: 120px; height: 120px; transform: rotate(-90deg); }
+#wdl-donut circle { transition: stroke-dasharray 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.1;
+}
+.donut-center .donut-top {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.donut-center .donut-sub {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  max-width: 84px;
+}
+
+/* ---- Scoreline heatmap ---- */
+#heatmap {
+  display: grid;
+  gap: 3px;
+  overflow-x: auto;
+}
+.hm-cell {
+  aspect-ratio: 1;
+  min-width: 30px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid transparent;
+}
+.hm-cell.hm-corner { background: transparent; color: var(--faint); font-weight: 700; }
+.hm-cell.hm-axis {
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+.hm-cell.hm-draw { border-color: rgba(224, 166, 60, 0.55); }
+.hm-cell.hm-peak { outline: 2px solid var(--accent-2); outline-offset: -1px; font-weight: 700; }
+
+.axis-caption {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  color: var(--faint);
+}
+
 /* ---- Two-column stat block ---- */
 .two-col {
   display: flex;
