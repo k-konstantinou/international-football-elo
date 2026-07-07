@@ -17,7 +17,7 @@
   --accent-2: #7aa2ff;
   --accent-glow: rgba(91, 140, 255, 0.35);
 
-  /* Outcome semantics (used everywhere: bars, donut, heatmap) */
+  /* Outcome semantics (used everywhere: bars, donut, curve) */
   --home: #4f8cff;
   --draw: #e0a63c;
   --away: #ec5b57;
@@ -285,35 +285,6 @@ button:active { transform: translateY(1px); }
   color: var(--muted);
   max-width: 84px;
 }
-
-/* ---- Scoreline heatmap ---- */
-#heatmap {
-  display: grid;
-  gap: 3px;
-  overflow-x: auto;
-}
-.hm-cell {
-  aspect-ratio: 1;
-  min-width: 30px;
-  border-radius: 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.66rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  background: var(--bg-2);
-  border: 1px solid transparent;
-}
-.hm-cell.hm-corner { background: transparent; color: var(--faint); font-weight: 700; }
-.hm-cell.hm-axis {
-  background: transparent;
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 0.72rem;
-}
-.hm-cell.hm-draw { border-color: rgba(224, 166, 60, 0.55); }
-.hm-cell.hm-peak { outline: 2px solid var(--accent-2); outline-offset: -1px; font-weight: 700; }
 
 .axis-caption {
   margin: 0.6rem 0 0;

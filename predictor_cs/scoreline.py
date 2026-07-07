@@ -82,27 +82,3 @@ def top_k_scorelines(matrix: np.ndarray, k: int = 3) -> list[tuple[tuple[int, in
     flat_idx = np.argsort(matrix.ravel())[::-1][:k]
     n = matrix.shape[1]
     return [((int(idx // n), int(idx % n)), float(matrix.ravel()[idx])) for idx in flat_idx]
-
-
-def score_grid(
-    matrix: np.ndarray, home_offset: int = 0, away_offset: int = 0, size: int = 6
-) -> dict:
-    """JSON-friendly grid of scoreline probabilities for a heatmap display.
-
-    `matrix[di, dj]` is the probability of `di` further home goals and `dj`
-    further away goals; each cell is labeled with the resulting FINAL score
-    (offset + index). For a pre-match grid pass offsets 0/0; for an in-play
-    grid pass the current score as the offsets so the axes read as final
-    scores. Cells beyond the matrix's truncation are reported as 0.
-    """
-    n = matrix.shape[0]
-    cells = []
-    for di in range(size + 1):
-        for dj in range(size + 1):
-            prob = float(matrix[di, dj]) if di < n and dj < n else 0.0
-            cells.append({"home": home_offset + di, "away": away_offset + dj, "prob": prob})
-    return {
-        "home_axis": list(range(home_offset, home_offset + size + 1)),
-        "away_axis": list(range(away_offset, away_offset + size + 1)),
-        "cells": cells,
-    }

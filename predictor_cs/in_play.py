@@ -24,7 +24,7 @@ Assumptions and their limits:
 
 from dataclasses import dataclass
 
-from predictor_cs.scoreline import score_matrix, score_grid
+from predictor_cs.scoreline import score_matrix
 
 FULL_MATCH_MINUTES = 90
 
@@ -45,8 +45,6 @@ class InPlayResult:
     expected_final_away: float
     # (home_goals, away_goals) -> probability, most likely FINAL scorelines.
     top_scorelines: list
-    # Heatmap grid of FINAL-score probabilities (axes offset by current score).
-    score_grid: dict
 
 
 def in_play_outcome(
@@ -97,8 +95,6 @@ def in_play_outcome(
         expected_final_home=current_home + mu_rem_home,
         expected_final_away=current_away + mu_rem_away,
         top_scorelines=[((h, a), float(p)) for (h, a), p in top],
-        # Final-score grid: remaining-goal matrix shifted by the current score.
-        score_grid=score_grid(remaining, home_offset=current_home, away_offset=current_away),
     )
 
 
@@ -164,7 +160,6 @@ def predict_in_play(
         "expected_final_home": live.expected_final_home,
         "expected_final_away": live.expected_final_away,
         "top_scorelines": live.top_scorelines,
-        "score_grid": live.score_grid,
         "win_prob_curve": curve,
         # Kickoff forecast, for comparison.
         "pre_p_home_win": pre["p_home_win"],

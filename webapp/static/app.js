@@ -65,52 +65,6 @@ function drawDonut(pHome, pDraw, pAway) {
     `<span class="donut-sub">${outcomes[0].label}</span>`;
 }
 
-// ---- Scoreline heatmap (CSS grid) ----
-function drawHeatmap(grid, homeTeam, awayTeam) {
-  const container = document.getElementById("heatmap");
-  container.innerHTML = "";
-  const rows = grid.home_axis;
-  const cols = grid.away_axis;
-  container.style.gridTemplateColumns = `auto repeat(${cols.length}, minmax(30px, 1fr))`;
-
-  const byKey = {};
-  let maxProb = 0;
-  let peakKey = null;
-  for (const cell of grid.cells) {
-    byKey[`${cell.home}-${cell.away}`] = cell.prob;
-    if (cell.prob > maxProb) { maxProb = cell.prob; peakKey = `${cell.home}-${cell.away}`; }
-  }
-
-  const homeC = cssVar("--home"), drawC = cssVar("--draw"), awayC = cssVar("--away");
-  const mk = (cls, text) => {
-    const d = document.createElement("div");
-    d.className = "hm-cell " + cls;
-    d.textContent = text;
-    return d;
-  };
-
-  // Header row: empty corner + away-goal column labels.
-  container.appendChild(mk("hm-corner", ""));
-  for (const a of cols) container.appendChild(mk("hm-axis", a));
-
-  for (const h of rows) {
-    container.appendChild(mk("hm-axis", h)); // row label = home goals
-    for (const a of cols) {
-      const p = byKey[`${h}-${a}`] || 0;
-      const region = h > a ? homeC : h < a ? awayC : drawC;
-      const alpha = maxProb > 0 ? 0.1 + 0.9 * (p / maxProb) : 0;
-      let cls = h === a ? "hm-draw" : "";
-      if (`${h}-${a}` === peakKey && p > 0) cls += " hm-peak";
-      const cell = mk(cls, p >= 0.03 ? Math.round(p * 100) : "");
-      cell.style.background = mixColor(region, alpha);
-      container.appendChild(cell);
-    }
-  }
-
-  document.getElementById("heatmap-home-team").textContent = homeTeam;
-  document.getElementById("heatmap-away-team").textContent = awayTeam;
-}
-
 // ---- Live win-probability curve (inline SVG) ----
 function drawWinProbCurve(curve, currentMinute) {
   const svg = document.getElementById("winprob-curve");
@@ -142,13 +96,6 @@ function drawWinProbCurve(curve, currentMinute) {
     svgParts.push(`<line class="now-marker" x1="${x(currentMinute)}" y1="${padTop}" x2="${x(currentMinute)}" y2="${padTop + plotH}" />`);
   }
   svg.innerHTML = svgParts.join("");
-}
-
-// Blend a hex color over the card background at the given alpha.
-function mixColor(hex, alpha) {
-  const n = parseInt(hex.replace("#", ""), 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
 }
 
 function setBar(elId, fraction) {
@@ -256,7 +203,6 @@ function renderResult(data) {
   document.getElementById("p-away-pct").textContent = pct(data.p_away_win);
 
   drawDonut(data.p_home_win, data.p_draw, data.p_away_win);
-  if (data.score_grid) drawHeatmap(data.score_grid, data.home_team, data.away_team);
 
   if (isLive) {
     // In the band slot, show how each probability has moved since kickoff.
@@ -271,7 +217,6 @@ function renderResult(data) {
     document.getElementById("form").textContent =
       `${data.current_home}-${data.current_away}  (${Math.round(data.minutes_played)}' played)`;
     document.getElementById("scorelines-heading").textContent = "Most likely final scorelines";
-    document.getElementById("heatmap-heading").textContent = "Final scoreline probabilities";
 
     // Win-probability curve + slider sync.
     document.getElementById("live-curve-section").classList.remove("hidden");
@@ -296,7 +241,6 @@ function renderResult(data) {
     document.getElementById("form").textContent =
       `${data.home_team}: ${pct(data.home_form_winrate)}  ·  ${data.away_team}: ${pct(data.away_form_winrate)}`;
     document.getElementById("scorelines-heading").textContent = "Most likely scorelines";
-    document.getElementById("heatmap-heading").textContent = "Scoreline probabilities";
     document.getElementById("live-curve-section").classList.add("hidden");
   }
 

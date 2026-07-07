@@ -10,7 +10,6 @@ from predictor_cs.scoreline import (
     outcome_probabilities,
     top_k_scorelines,
     dc_tau,
-    score_grid,
 )
 
 
@@ -50,29 +49,6 @@ def test_dc_tau_only_touches_low_score_cells():
     # Cells outside the four low-score ones are never corrected.
     assert dc_tau(3, 2, 1.5, 1.1, -0.05) == 1.0
     assert dc_tau(0, 0, 1.5, 1.1, -0.05) != 1.0
-
-
-def test_score_grid_shape_and_labels():
-    m = score_matrix(1.4, 1.2, -0.05, 8)
-    grid = score_grid(m, size=6)
-    assert grid["home_axis"] == list(range(7))
-    assert grid["away_axis"] == list(range(7))
-    assert len(grid["cells"]) == 49
-    # A cell reports the probability of that exact scoreline.
-    cell = next(c for c in grid["cells"] if c["home"] == 1 and c["away"] == 1)
-    assert cell["prob"] == float(m[1, 1])
-
-
-def test_score_grid_offsets_label_final_scores():
-    """With offsets (an in-play grid), axes read as final scores starting at
-    the current score, and cell [0,0] of the remaining matrix maps to the
-    current score."""
-    m = score_matrix(0.5, 0.4, 0.0, 8)
-    grid = score_grid(m, home_offset=2, away_offset=1, size=6)
-    assert grid["home_axis"][0] == 2
-    assert grid["away_axis"][0] == 1
-    cell = next(c for c in grid["cells"] if c["home"] == 2 and c["away"] == 1)
-    assert cell["prob"] == float(m[0, 0])
 
 
 def test_rho_zero_is_independent_poisson():
