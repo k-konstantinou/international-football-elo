@@ -52,6 +52,24 @@
           <input type="checkbox" id="uncertainty">
           Uncertainty band (slower)
         </label>
+        <label class="checkbox">
+          <input type="checkbox" id="live-toggle">
+          Match in progress
+        </label>
+      </div>
+      <div class="row hidden" id="live-inputs">
+        <label>
+          <span id="live-home-label">Home</span> goals
+          <input type="number" id="current_home" min="0" value="0">
+        </label>
+        <label>
+          <span id="live-away-label">Away</span> goals
+          <input type="number" id="current_away" min="0" value="0">
+        </label>
+        <label>
+          Minute
+          <input type="number" id="minute" min="0" max="120" value="45">
+        </label>
       </div>
       <button type="submit">Predict</button>
     </form>
@@ -97,17 +115,17 @@
 
       <div class="section two-col">
         <div>
-          <h3>Expected goals</h3>
+          <h3 id="xg-heading">Expected goals</h3>
           <p class="big-stat" id="xg"></p>
         </div>
         <div>
-          <h3>Form (last 10)</h3>
+          <h3 id="form-heading">Form (last 10)</h3>
           <p id="form"></p>
         </div>
       </div>
 
       <div class="section">
-        <h3>Most likely scorelines</h3>
+        <h3 id="scorelines-heading">Most likely scorelines</h3>
         <table id="scorelines"><tbody></tbody></table>
       </div>
     </div>
