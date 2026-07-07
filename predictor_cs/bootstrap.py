@@ -65,11 +65,15 @@ def run_bootstrap(
         replicate_result = run_attack_defense(synthetic, config)
 
         # DixonColesModel.fit needs mu_home/mu_away alongside the actual
-        # (here, synthetic) scores it's being fit against.
+        # (here, synthetic) scores it's being fit against, plus `tournament`
+        # for its tier-specific rho fitting. Only the global `model.rho` is
+        # kept below, so those per-tier rhos are computed and discarded --
+        # the bootstrap quantifies uncertainty on the global attack/defense
+        # + rho, which is what predict_with_uncertainty consumes.
         fit_table = pd.concat(
             [
                 replicate_result.match_table.reset_index(drop=True),
-                synthetic[["home_score", "away_score"]].reset_index(drop=True),
+                synthetic[["tournament", "home_score", "away_score"]].reset_index(drop=True),
             ],
             axis=1,
         )
@@ -90,12 +94,21 @@ def predict_with_uncertainty(
     away_team: str,
     date: str,
     neutral: bool = False,
+    tournament: str = "Friendly",
+    country: str | None = None,
 ) -> pd.DataFrame:
     """Run the same hypothetical matchup through every bootstrap replicate's
     fitted state, returning one row per replicate: p_home/p_draw/p_away,
     expected goals, and the single most likely scoreline. Summarize the
     returned DataFrame's columns (e.g. `.quantile([0.05, 0.5, 0.95])`) to
     get an uncertainty band instead of one point prediction.
+
+    Signature mirrors predict_match.predict_match: `tournament` doesn't
+    affect the attack/defense mu the bootstrap operates on (it only feeds
+    Elo's K-factor tier, which this uncertainty path doesn't touch), but is
+    accepted so both prediction entry points take the same arguments.
+    `country` (host country, for the confederation feature) defaults to
+    `home_team`, same as predict_match.
     """
     hypothetical = pd.DataFrame(
         [
@@ -103,11 +116,11 @@ def predict_with_uncertainty(
                 "date": pd.Timestamp(date),
                 "home_team": home_team,
                 "away_team": away_team,
-                "tournament": "Friendly",  # tournament tier doesn't affect attack/defense mu
+                "tournament": tournament,
                 "neutral": neutral,
                 "home_score": np.nan,
                 "away_score": np.nan,
-                "country": home_team,
+                "country": country if country is not None else home_team,
             }
         ]
     )
