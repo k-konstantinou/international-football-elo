@@ -7,12 +7,16 @@ assumptions.
 """
 
 from dataclasses import dataclass, field
+from pathlib import Path
 import re
 
 import pandas as pd
 
 
-DATA_DIR = "/Users/kotsios/Desktop/wc"
+# Repo root, derived from this file's own location (predictor_cs/config.py ->
+# parent is predictor_cs/, its parent is the repo root) so the pipeline works
+# wherever the repo is cloned, not just on the machine it was written on.
+DATA_DIR = str(Path(__file__).resolve().parent.parent)
 RESULTS_CSV = f"{DATA_DIR}/International Results.csv"
 
 # Rows whose `tournament` matches this are non-national-team exhibition
