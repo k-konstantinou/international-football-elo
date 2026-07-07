@@ -126,11 +126,27 @@ def predict_in_play(
         neutral=neutral, tournament=tournament, country=country, top_k=top_k,
     )
 
+    mu_home, mu_away = pre["expected_home_goals"], pre["expected_away_goals"]
+    max_goals = history.attack_defense_config.max_goals
+
     live = in_play_outcome(
-        pre["expected_home_goals"], pre["expected_away_goals"],
-        current_home, current_away, minutes_played,
-        max_goals=history.attack_defense_config.max_goals, top_k=top_k,
+        mu_home, mu_away, current_home, current_away, minutes_played,
+        max_goals=max_goals, top_k=top_k,
     )
+
+    # Win-probability trajectory: holding the current score fixed, how the
+    # outcome probabilities would stand at each minute (a "confidence vs time
+    # remaining at this scoreline" curve for the frontend to plot).
+    curve = []
+    for t in range(0, FULL_MATCH_MINUTES + 1, 5):
+        r = in_play_outcome(mu_home, mu_away, current_home, current_away, t,
+                            max_goals=max_goals, top_k=1)
+        curve.append({
+            "minute": t,
+            "p_home_win": r.p_home_win,
+            "p_draw": r.p_draw,
+            "p_away_win": r.p_away_win,
+        })
 
     return {
         "home_team": home_team,
@@ -149,6 +165,7 @@ def predict_in_play(
         "expected_final_away": live.expected_final_away,
         "top_scorelines": live.top_scorelines,
         "score_grid": live.score_grid,
+        "win_prob_curve": curve,
         # Kickoff forecast, for comparison.
         "pre_p_home_win": pre["p_home_win"],
         "pre_p_draw": pre["p_draw"],

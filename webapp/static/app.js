@@ -111,6 +111,39 @@ function drawHeatmap(grid, homeTeam, awayTeam) {
   document.getElementById("heatmap-away-team").textContent = awayTeam;
 }
 
+// ---- Live win-probability curve (inline SVG) ----
+function drawWinProbCurve(curve, currentMinute) {
+  const svg = document.getElementById("winprob-curve");
+  const W = 340, H = 150, padL = 6, padR = 6, padTop = 8, padBot = 16;
+  const plotW = W - padL - padR, plotH = H - padTop - padBot;
+  const x = (m) => padL + (m / 90) * plotW;
+  const y = (p) => padTop + (1 - p) * plotH;
+
+  const line = (key, color) =>
+    `<polyline class="curve-line" stroke="${color}" points="${curve
+      .map((pt) => `${x(pt.minute).toFixed(1)},${y(pt[key]).toFixed(1)}`)
+      .join(" ")}" />`;
+
+  let svgParts = [];
+  // Horizontal gridlines + labels at 25/50/75%.
+  for (const g of [0.25, 0.5, 0.75]) {
+    svgParts.push(`<line class="grid-line" x1="${padL}" y1="${y(g)}" x2="${W - padR}" y2="${y(g)}" />`);
+    svgParts.push(`<text x="${padL + 2}" y="${y(g) - 2}">${Math.round(g * 100)}%</text>`);
+  }
+  // x-axis minute labels.
+  for (const m of [0, 45, 90]) {
+    svgParts.push(`<text x="${x(m)}" y="${H - 4}" text-anchor="${m === 0 ? "start" : m === 90 ? "end" : "middle"}">${m}'</text>`);
+  }
+  svgParts.push(line("p_home_win", cssVar("--home")));
+  svgParts.push(line("p_draw", cssVar("--draw")));
+  svgParts.push(line("p_away_win", cssVar("--away")));
+  // "Now" marker at the current minute.
+  if (currentMinute >= 0 && currentMinute <= 90) {
+    svgParts.push(`<line class="now-marker" x1="${x(currentMinute)}" y1="${padTop}" x2="${x(currentMinute)}" y2="${padTop + plotH}" />`);
+  }
+  svg.innerHTML = svgParts.join("");
+}
+
 // Blend a hex color over the card background at the given alpha.
 function mixColor(hex, alpha) {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -131,9 +164,35 @@ function setBand(elId, band) {
   }
 }
 
+// Remembered so the in-play minute slider can re-run the same matchup at a
+// different minute without the user re-submitting the form.
+let lastLivePayload = null;
+
+async function runPrediction(payload) {
+  errorBox.classList.add("hidden");
+  let resp, data;
+  try {
+    resp = await fetch("/api/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    data = await resp.json();
+  } catch (err) {
+    errorBox.textContent = "Request failed: " + err;
+    errorBox.classList.remove("hidden");
+    return;
+  }
+  if (!resp.ok) {
+    errorBox.textContent = data.error || "Prediction failed.";
+    errorBox.classList.remove("hidden");
+    return;
+  }
+  renderResult(data);
+}
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  errorBox.classList.add("hidden");
   resultBox.classList.add("hidden");
 
   const payload = {
@@ -151,29 +210,24 @@ form.addEventListener("submit", async (e) => {
       current_away: parseInt(document.getElementById("current_away").value, 10),
       minute: parseFloat(document.getElementById("minute").value),
     };
+    lastLivePayload = payload;
+  } else {
+    lastLivePayload = null;
   }
 
-  let resp, data;
-  try {
-    resp = await fetch("/api/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    data = await resp.json();
-  } catch (err) {
-    errorBox.textContent = "Request failed: " + err;
-    errorBox.classList.remove("hidden");
-    return;
-  }
+  await runPrediction(payload);
+});
 
-  if (!resp.ok) {
-    errorBox.textContent = data.error || "Prediction failed.";
-    errorBox.classList.remove("hidden");
-    return;
-  }
-
-  renderResult(data);
+// Minute slider: re-run the live prediction at the scrubbed minute. Debounced
+// so a fast drag doesn't queue dozens of requests.
+let sliderTimer = null;
+document.getElementById("minute-slider").addEventListener("input", (e) => {
+  if (!lastLivePayload) return;
+  const minute = parseInt(e.target.value, 10);
+  document.getElementById("minute-slider-val").textContent = minute + "'";
+  lastLivePayload.live.minute = minute;
+  clearTimeout(sliderTimer);
+  sliderTimer = setTimeout(() => runPrediction(lastLivePayload), 60);
 });
 
 function renderResult(data) {
@@ -218,6 +272,17 @@ function renderResult(data) {
       `${data.current_home}-${data.current_away}  (${Math.round(data.minutes_played)}' played)`;
     document.getElementById("scorelines-heading").textContent = "Most likely final scorelines";
     document.getElementById("heatmap-heading").textContent = "Final scoreline probabilities";
+
+    // Win-probability curve + slider sync.
+    document.getElementById("live-curve-section").classList.remove("hidden");
+    document.getElementById("legend-home").textContent = data.home_team + " win";
+    document.getElementById("legend-away").textContent = data.away_team + " win";
+    drawWinProbCurve(data.win_prob_curve, data.minutes_played);
+    const slider = document.getElementById("minute-slider");
+    const nowMin = Math.round(data.minutes_played);
+    // Don't fight the user while they're actively dragging the slider.
+    if (document.activeElement !== slider) slider.value = nowMin;
+    document.getElementById("minute-slider-val").textContent = nowMin + "'";
   } else {
     const u = data.uncertainty;
     setBand("p-home-band", u && u.p_home_win);
@@ -232,6 +297,7 @@ function renderResult(data) {
       `${data.home_team}: ${pct(data.home_form_winrate)}  ·  ${data.away_team}: ${pct(data.away_form_winrate)}`;
     document.getElementById("scorelines-heading").textContent = "Most likely scorelines";
     document.getElementById("heatmap-heading").textContent = "Scoreline probabilities";
+    document.getElementById("live-curve-section").classList.add("hidden");
   }
 
   const tbody = document.querySelector("#scorelines tbody");

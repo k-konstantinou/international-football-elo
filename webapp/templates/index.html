@@ -124,6 +124,21 @@
         </div>
       </div>
 
+      <div class="section hidden" id="live-curve-section">
+        <h3>Win probability vs time <span class="axis-caption">— at the current score</span></h3>
+        <svg id="winprob-curve" viewBox="0 0 340 150" preserveAspectRatio="none"></svg>
+        <div class="curve-legend">
+          <span><span class="dot" style="background: var(--home)"></span><span id="legend-home">Home</span></span>
+          <span><span class="dot" style="background: var(--draw)"></span>Draw</span>
+          <span><span class="dot" style="background: var(--away)"></span><span id="legend-away">Away</span></span>
+        </div>
+        <div class="slider-row">
+          <label class="slider-label" for="minute-slider">Scrub minute</label>
+          <input type="range" id="minute-slider" min="0" max="90" step="1">
+          <span class="slider-val" id="minute-slider-val"></span>
+        </div>
+      </div>
+
       <div class="section">
         <h3 id="heatmap-heading">Scoreline probabilities</h3>
         <div id="heatmap"></div>

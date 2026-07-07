@@ -321,6 +321,58 @@ button:active { transform: translateY(1px); }
   color: var(--faint);
 }
 
+/* ---- Win-probability curve + slider ---- */
+#winprob-curve {
+  width: 100%;
+  height: 150px;
+  display: block;
+}
+#winprob-curve .grid-line { stroke: var(--border); stroke-width: 1; }
+#winprob-curve .curve-line { fill: none; stroke-width: 2.5; }
+#winprob-curve .now-marker { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 3 3; }
+#winprob-curve text { fill: var(--faint); font-size: 9px; }
+
+.curve-legend {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.curve-legend .dot {
+  display: inline-block;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+  vertical-align: middle;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+}
+.slider-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+#minute-slider {
+  flex: 1;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.slider-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-width: 42px;
+  text-align: right;
+}
+
 /* ---- Two-column stat block ---- */
 .two-col {
   display: flex;
