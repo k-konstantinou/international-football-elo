@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Match Predictor</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page">
+    <h1>Match Predictor</h1>
+    <p class="subtitle">Elo + attack/defense (Dixon-Coles) model, fit on international results history.</p>
+
+    <form id="predict-form" class="card">
+      <div class="row">
+        <label>
+          Home team
+          <select id="home_team" required>
+            <option value="" disabled selected>Select team</option>
+            {% for team in teams %}
+            <option value="{{ team }}">{{ team }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Away team
+          <select id="away_team" required>
+            <option value="" disabled selected>Select team</option>
+            {% for team in teams %}
+            <option value="{{ team }}">{{ team }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>
+          Date
+          <input type="date" id="date" required>
+        </label>
+        <label>
+          Tournament stakes
+          <select id="tier">
+            {% for tier in tiers %}
+            <option value="{{ tier }}" {% if tier == 'qualifiers' %}selected{% endif %}>{{ tier.replace('_', ' ') }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="neutral">
+          Neutral venue
+        </label>
+      </div>
+      <button type="submit">Predict</button>
+    </form>
+
+    <div id="error" class="error hidden"></div>
+
+    <div id="result" class="card hidden">
+      <h2 id="result-title"></h2>
+
+      <div class="section">
+        <h3>Elo rating</h3>
+        <div class="bar-row">
+          <span class="bar-label" id="elo-home-label"></span>
+          <div class="bar-track"><div class="bar-fill elo-fill" id="elo-home-bar"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label" id="elo-away-label"></span>
+          <div class="bar-track"><div class="bar-fill elo-fill" id="elo-away-bar"></div></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Outcome probabilities</h3>
+        <div class="bar-row">
+          <span class="bar-label">Home win</span>
+          <div class="bar-track"><div class="bar-fill home-fill" id="p-home-bar"></div></div>
+          <span class="bar-pct" id="p-home-pct"></span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Draw</span>
+          <div class="bar-track"><div class="bar-fill draw-fill" id="p-draw-bar"></div></div>
+          <span class="bar-pct" id="p-draw-pct"></span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Away win</span>
+          <div class="bar-track"><div class="bar-fill away-fill" id="p-away-bar"></div></div>
+          <span class="bar-pct" id="p-away-pct"></span>
+        </div>
+      </div>
+
+      <div class="section two-col">
+        <div>
+          <h3>Expected goals</h3>
+          <p class="big-stat" id="xg"></p>
+        </div>
+        <div>
+          <h3>Form (last 10)</h3>
+          <p id="form"></p>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Most likely scorelines</h3>
+        <table id="scorelines"><tbody></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
