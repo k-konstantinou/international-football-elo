@@ -153,6 +153,13 @@ button:hover { opacity: 0.9; }
   flex-shrink: 0;
 }
 
+.bar-band {
+  font-size: 0.75rem;
+  color: var(--muted);
+  flex-shrink: 0;
+  min-width: 130px;
+}
+
 .two-col {
   display: flex;
   gap: 2rem;

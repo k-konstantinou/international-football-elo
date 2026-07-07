@@ -10,6 +10,15 @@ function setBar(elId, fraction) {
   document.getElementById(elId).style.width = pct(fraction);
 }
 
+function setBand(elId, band) {
+  const el = document.getElementById(elId);
+  if (band) {
+    el.textContent = `90% range: ${pct(band.lo)}–${pct(band.hi)}`;
+  } else {
+    el.textContent = "";
+  }
+}
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   errorBox.classList.add("hidden");
@@ -21,6 +30,7 @@ form.addEventListener("submit", async (e) => {
     date: document.getElementById("date").value,
     tier: document.getElementById("tier").value,
     neutral: document.getElementById("neutral").checked,
+    uncertainty: document.getElementById("uncertainty").checked,
   };
 
   let resp, data;
@@ -65,6 +75,11 @@ function renderResult(data) {
   document.getElementById("p-home-pct").textContent = pct(data.p_home_win);
   document.getElementById("p-draw-pct").textContent = pct(data.p_draw);
   document.getElementById("p-away-pct").textContent = pct(data.p_away_win);
+
+  const u = data.uncertainty;
+  setBand("p-home-band", u && u.p_home_win);
+  setBand("p-draw-band", u && u.p_draw);
+  setBand("p-away-band", u && u.p_away_win);
 
   document.getElementById("xg").textContent =
     `${data.expected_home_goals.toFixed(2)} – ${data.expected_away_goals.toFixed(2)}`;

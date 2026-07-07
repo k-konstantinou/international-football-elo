@@ -48,6 +48,10 @@
           <input type="checkbox" id="neutral">
           Neutral venue
         </label>
+        <label class="checkbox">
+          <input type="checkbox" id="uncertainty">
+          Uncertainty band (slower)
+        </label>
       </div>
       <button type="submit">Predict</button>
     </form>
@@ -75,16 +79,19 @@
           <span class="bar-label">Home win</span>
           <div class="bar-track"><div class="bar-fill home-fill" id="p-home-bar"></div></div>
           <span class="bar-pct" id="p-home-pct"></span>
+          <span class="bar-band" id="p-home-band"></span>
         </div>
         <div class="bar-row">
           <span class="bar-label">Draw</span>
           <div class="bar-track"><div class="bar-fill draw-fill" id="p-draw-bar"></div></div>
           <span class="bar-pct" id="p-draw-pct"></span>
+          <span class="bar-band" id="p-draw-band"></span>
         </div>
         <div class="bar-row">
           <span class="bar-label">Away win</span>
           <div class="bar-track"><div class="bar-fill away-fill" id="p-away-bar"></div></div>
           <span class="bar-pct" id="p-away-pct"></span>
+          <span class="bar-band" id="p-away-band"></span>
         </div>
       </div>
 

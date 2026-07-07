@@ -73,17 +73,26 @@ class EloConfig:
 
     # Added to the home team's rating before computing the expected score,
     # only for non-neutral-venue matches. Set to 0 to disable.
-    home_advantage: float = 100.0
+    # Tuned value (was 100.0); see the tuning note on k_factors below.
+    home_advantage: float = 128.07
 
     # K-factor per tournament importance tier. `tournament_tier()` below
     # maps a raw tournament string to one of these keys.
+    #
+    # These are the original hand-picked tier values (60/50/40/30/20)
+    # uniformly scaled by k_scale=0.9589, the best of a 30-trial random
+    # search (predictor_cs.tune_hyperparams) whose improvement was then
+    # confirmed significant by a block-bootstrap CI over folds
+    # (predictor_cs.validate_config: pooled log loss 0.8768 -> 0.8693, 95%
+    # CI [-0.0102, -0.0043]). Adopted 2026-07. The tier RATIOS are
+    # unchanged -- only the overall learning-rate scale moved.
     k_factors: dict = field(
         default_factory=lambda: {
-            "world_cup_finals": 60.0,
-            "continental_finals": 50.0,
-            "qualifiers": 40.0,
-            "minor_regional": 30.0,
-            "friendly": 20.0,
+            "world_cup_finals": 57.534,
+            "continental_finals": 47.945,
+            "qualifiers": 38.356,
+            "minor_regional": 28.767,
+            "friendly": 19.178,
         }
     )
 
@@ -220,9 +229,10 @@ class AttackDefenseConfig:
 
     # Learning rates for the online attack/defense update -- analogous to
     # Elo's K-factor, but tuned much smaller since raw goal counts are
-    # noisier than win/draw/loss outcomes.
-    k_attack: float = 0.10
-    k_defense: float = 0.10
+    # noisier than win/draw/loss outcomes. Tuned values (were both 0.10);
+    # see the tuning note on EloConfig.k_factors.
+    k_attack: float = 0.07097
+    k_defense: float = 0.06718
 
     # Dixon-Coles-style low-score correlation correction, applied only to
     # the (0,0), (1,0), (0,1), (1,1) scoreline cells to correct for
@@ -239,14 +249,14 @@ class AttackDefenseConfig:
 @dataclass(frozen=True)
 class FormConfig:
     # Rolling window (in # of matches) for each team's own recent-form
-    # win-rate feature. 10-15 is the sane range; 10 is the default -- easy
-    # to retune without touching the engine.
-    form_window: int = 10
+    # win-rate feature. Tuned value (was 10); see the tuning note on
+    # EloConfig.k_factors.
+    form_window: int = 13
 
     # Rolling window (in # of meetings) for head-to-head win-rate between
     # the two specific teams in a match, regardless of which one was home
-    # in past meetings.
-    h2h_window: int = 5
+    # in past meetings. Tuned value (was 5); see the same tuning note.
+    h2h_window: int = 7
 
     # Fallback fatigue value (days) used when a team has no prior recorded
     # match to compute rest days from (their first-ever appearance).

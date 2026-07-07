@@ -13,8 +13,16 @@ Run as: python -m webapp.app
 
 from flask import Flask, jsonify, render_template, request
 
+from predictor_cs.config import AttackDefenseConfig
 from predictor_cs.data_loading import load_clean_matches
 from predictor_cs.predict_match import History, load_history, predict_match
+from predictor_cs.bootstrap import run_bootstrap, predict_with_uncertainty
+
+# How many parametric-bootstrap replicates back the uncertainty bands. Each
+# one refits the attack/defense engine over all history, so this is the main
+# cost of the (opt-in, lazily built, then cached) uncertainty path -- 300 is
+# a balance between a stable band and a tolerable one-time build.
+N_BOOTSTRAP_REPLICATES = 300
 
 # Representative raw tournament strings for each tier, chosen so
 # config.tournament_tier() classifies them as intended -- the frontend only
@@ -31,6 +39,8 @@ app = Flask(__name__)
 
 _history: History | None = None
 _teams: list[str] = []
+_replicates: list | None = None
+_ad_config = AttackDefenseConfig()
 
 
 def get_history() -> History:
@@ -46,6 +56,17 @@ def get_teams() -> list[str]:
         played, _future = load_clean_matches()
         _teams = sorted(set(played["home_team"]) | set(played["away_team"]))
     return _teams
+
+
+def get_replicates() -> list:
+    """Bootstrap replicates for uncertainty bands, built once on first
+    request and cached (the build refits attack/defense N times over all
+    history, so it's slow -- kept off the default prediction path)."""
+    global _replicates
+    if _replicates is None:
+        played, _future = load_clean_matches()
+        _replicates = run_bootstrap(played, _ad_config, n_replicates=N_BOOTSTRAP_REPLICATES)
+    return _replicates
 
 
 @app.route("/")
@@ -67,6 +88,7 @@ def api_predict():
     date = body.get("date")
     neutral = bool(body.get("neutral", False))
     tier = body.get("tier", "friendly")
+    include_uncertainty = bool(body.get("uncertainty", False))
 
     if not home_team or not away_team or not date:
         return jsonify({"error": "home_team, away_team, and date are required"}), 400
@@ -92,7 +114,30 @@ def api_predict():
         for (h, a), p in result["top_scorelines"]
     ]
 
+    if include_uncertainty:
+        result["uncertainty"] = _uncertainty_bands(
+            home_team, away_team, date, neutral, tournament
+        )
+
     return jsonify(result)
+
+
+def _uncertainty_bands(home_team, away_team, date, neutral, tournament) -> dict:
+    """5th/50th/95th-percentile bands for each outcome probability and each
+    expected-goals value, across the bootstrap replicates. Presented as an
+    honest uncertainty range around the point prediction -- the median here
+    is close to, but not identical to, predict_match's point estimate (that
+    uses tier-specific rho; the bootstrap uses a global rho per replicate)."""
+    df = predict_with_uncertainty(
+        get_replicates(), _ad_config, home_team, away_team, date,
+        neutral=neutral, tournament=tournament,
+    )
+    cols = ["p_home_win", "p_draw", "p_away_win", "mu_home", "mu_away"]
+    q = df[cols].quantile([0.05, 0.5, 0.95])
+    return {
+        col: {"lo": float(q.loc[0.05, col]), "mid": float(q.loc[0.5, col]), "hi": float(q.loc[0.95, col])}
+        for col in cols
+    }
 
 
 if __name__ == "__main__":
