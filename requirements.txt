@@ -1,0 +1,15 @@
+# Minimum-version floors for the wc26 match predictor.
+# Floors are set to the versions the pipeline was developed/verified against;
+# newer releases are expected to work.
+
+# Core data / numerics
+pandas>=2.0
+numpy>=1.24,<2.0
+scipy>=1.10
+
+# Modeling
+scikit-learn>=1.3
+statsmodels>=0.14
+
+# Web app (webapp/)
+flask>=2.2
