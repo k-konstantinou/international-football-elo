@@ -19,16 +19,27 @@ Run as: python -m predictor_cs.tune_hyperparams [n_trials]
 import sys
 import time
 from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
-from predictor_cs.config import EloConfig, FormConfig, AttackDefenseConfig
+from predictor_cs.config import EloConfig, FormConfig, AttackDefenseConfig, DATA_DIR
 from predictor_cs.data_loading import load_clean_matches
 from predictor_cs.validation import walk_forward_folds
 from predictor_cs.models.dixon_coles import DixonColesModel
 from predictor_cs.metrics import evaluate_all
 
 DEFAULT_N_TRIALS = 25
+
+# Tuning runs write one CSV per invocation here (gitignored), so results
+# persist and are comparable across sessions instead of scrolling off in
+# the terminal.
+TUNING_RESULTS_DIR = Path(DATA_DIR) / "tuning_results"
+
+# Metrics carried into each CSV row (alongside the trial's sampled params).
+_LOGGED_METRICS = ["log_loss", "rps", "roc_auc_ovr", "brier_score", "ece", "accuracy"]
 
 
 def sample_configs(rng: np.random.Generator) -> tuple[EloConfig, FormConfig, AttackDefenseConfig, dict]:
@@ -74,6 +85,23 @@ def evaluate_configs(
     return evaluate_all(y_true, y_prob)
 
 
+def _log_row(trial: int, params: dict, metrics: dict, is_baseline: bool) -> dict:
+    """One flat CSV row: trial index + sampled params + logged metrics."""
+    row = {"trial": trial, "is_baseline": is_baseline}
+    row.update(params)
+    row.update({m: metrics[m] for m in _LOGGED_METRICS})
+    return row
+
+
+def _write_results_csv(log_rows: list) -> Path:
+    """Write all trial rows to a timestamped CSV under TUNING_RESULTS_DIR."""
+    TUNING_RESULTS_DIR.mkdir(exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    out_path = TUNING_RESULTS_DIR / f"tune_{timestamp}.csv"
+    pd.DataFrame(log_rows).to_csv(out_path, index=False)
+    return out_path
+
+
 def main():
     n_trials = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_N_TRIALS
     played, _future = load_clean_matches()
@@ -91,6 +119,13 @@ def main():
     rng = np.random.default_rng(42)
     best = {"log_loss": baseline_metrics["log_loss"], "params": None, "metrics": baseline_metrics}
 
+    # One row per trial (including trial 0 = the current-defaults baseline),
+    # written to CSV at the end.
+    log_rows = [_log_row(0, {"home_advantage": default_elo.home_advantage, "k_scale": 1.0,
+                             "form_window": default_form.form_window, "h2h_window": default_form.h2h_window,
+                             "k_attack": default_ad.k_attack, "k_defense": default_ad.k_defense},
+                         baseline_metrics, is_baseline=True)]
+
     for trial in range(1, n_trials + 1):
         elo_config, form_config, ad_config, params = sample_configs(rng)
         t0 = time.time()
@@ -102,6 +137,8 @@ def main():
             best = {"log_loss": metrics["log_loss"], "params": params, "metrics": metrics}
             marker = "  <-- new best"
 
+        log_rows.append(_log_row(trial, params, metrics, is_baseline=False))
+
         print(
             f"[{trial:2d}/{n_trials}] log_loss={metrics['log_loss']:.4f} rps={metrics['rps']:.4f} "
             f"auc={metrics['roc_auc_ovr']:.4f} acc={metrics['accuracy']:.4f}  "
@@ -110,6 +147,9 @@ def main():
             f"k_atk={params['k_attack']:.3f} k_def={params['k_defense']:.3f})  "
             f"[{elapsed:.1f}s]{marker}"
         )
+
+    out_path = _write_results_csv(log_rows)
+    print(f"\nSaved {len(log_rows)} rows (baseline + {n_trials} trials) to {out_path}")
 
     print("\nBest found:")
     if best["params"] is None:
