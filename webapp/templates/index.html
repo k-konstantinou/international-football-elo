@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match Predictor</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <div class="page">
-    <h1>Match Predictor</h1>
-    <p class="subtitle">Elo + attack/defense (Dixon-Coles) model, fit on international results history.</p>
+    <header class="app-header">
+      <h1>Match Predictor</h1>
+      <p class="subtitle">Elo + attack/defense (Dixon–Coles) model, fit on international results history.</p>
+    </header>
 
     <form id="predict-form" class="card">
       <div class="row">
