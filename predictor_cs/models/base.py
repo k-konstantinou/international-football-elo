@@ -53,11 +53,15 @@ def build_features(match_table: pd.DataFrame) -> pd.DataFrame:
       real predictive signal (backtesting showed a ~0.09 AUC / 10pp accuracy
       spread between qualifiers and friendlies) that previously only fed
       Elo's K-factor, never the W/D/L classifiers themselves.
-    - confed_*: one-hot dummies for the host country's confederation, plus
-      confed_*_x_home_adv interaction terms, so a linear model can learn a
-      confederation-specific home-advantage magnitude (e.g. CONMEBOL's
-      documented stronger home advantage) instead of the single global
-      constant baked into Elo/attack-defense.
+    - confed_*_home_adv: host-country confederation, gated to non-neutral
+      matches only, so a linear model can learn a confederation-specific
+      home-advantage magnitude (e.g. CONMEBOL's documented stronger home
+      advantage) instead of the single global constant baked into
+      Elo/attack-defense. Deliberately NOT an ungated confederation main
+      effect: on a neutral-venue match (e.g. a World Cup hosted in Qatar)
+      an ungated confed dummy would pick up "which region tends to host
+      neutral tournaments" -- a confound that has nothing to do with home
+      advantage -- so it's zeroed out for neutral matches.
 
     Kept as separate features rather than folded into one composite score
     so each model can learn its own weighting between them.
@@ -87,8 +91,11 @@ def build_features(match_table: pd.DataFrame) -> pd.DataFrame:
         if confed == _CONFEDERATION_REFERENCE:
             continue
         is_confed = (confeds == confed).astype(float)
-        features[f"confed_{confed}"] = is_confed.to_numpy()
-        features[f"confed_{confed}_x_home_adv"] = (is_confed * home_advantage_active).to_numpy()
+        # Gated to non-neutral matches only (see docstring): on a neutral
+        # venue there is no home advantage for this to modulate, so the
+        # feature carries genuine host-region home-advantage signal rather
+        # than "who hosts neutral tournaments here" noise.
+        features[f"confed_{confed}_home_adv"] = (is_confed * home_advantage_active).to_numpy()
 
     return pd.DataFrame(features)
 
