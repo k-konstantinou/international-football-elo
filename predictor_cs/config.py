@@ -30,6 +30,14 @@ EXCLUDED_TOURNAMENT_PATTERN = re.compile(r"CONIFA", re.IGNORECASE)
 # showed lowest AUC/accuracy, highest log loss of any tier).
 FRIENDLY_TOURNAMENT_NAME = "Friendly"
 
+# Matches before this year are dropped from the dataset entirely. Pre-1950
+# international football is a different game (far fewer teams, sparse
+# schedules, primitive tactics) and was already downweighted to near-zero by
+# the era schedule below; excluding it outright is cleaner than carrying
+# ~5% of the data at 0.01-0.10 weight. Teams simply start accumulating Elo
+# from 1950 instead of the 1870s.
+TRAINING_START_YEAR = 1950
+
 # Fixed category list for one-hot tier encoding in models/base.py --
 # deliberately a fixed list (not derived from whatever tiers happen to
 # appear in a given fold's data) so every fold produces the same feature
@@ -135,6 +143,11 @@ class EloConfig:
 #
 # Each entry is (year_exclusive_upper_bound, weight); the first entry whose
 # bound a match's year is strictly less than applies.
+#
+# The first three rows (pre-1950) are only ever reached if pre-1950 matches
+# are loaded (load_clean_matches(exclude_pre_start_year=False)); by default
+# those matches are dropped upstream (see TRAINING_START_YEAR), so in the
+# default pipeline the effective floor is the 0.25 bucket for 1950-1974.
 ERA_WEIGHT_SCHEDULE = [
     (1900, 0.01),
     (1925, 0.05),

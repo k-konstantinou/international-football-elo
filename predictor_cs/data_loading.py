@@ -8,7 +8,12 @@ fully-scored match table.
 
 import pandas as pd
 
-from predictor_cs.config import RESULTS_CSV, EXCLUDED_TOURNAMENT_PATTERN, FRIENDLY_TOURNAMENT_NAME
+from predictor_cs.config import (
+    RESULTS_CSV,
+    EXCLUDED_TOURNAMENT_PATTERN,
+    FRIENDLY_TOURNAMENT_NAME,
+    TRAINING_START_YEAR,
+)
 
 
 def load_results(path: str = RESULTS_CSV) -> pd.DataFrame:
@@ -59,8 +64,17 @@ def drop_friendlies(df: pd.DataFrame) -> pd.DataFrame:
     return df[~is_friendly].copy()
 
 
+def drop_pre_start_year(df: pd.DataFrame, start_year: int = TRAINING_START_YEAR) -> pd.DataFrame:
+    """Drop matches played before `start_year` (see config.TRAINING_START_YEAR):
+    early international football is a different, sparse game and was already
+    near-zero-weighted by the era schedule, so it's excluded outright."""
+    return df[df["date"].dt.year >= start_year].copy()
+
+
 def load_clean_matches(
-    path: str = RESULTS_CSV, exclude_friendlies: bool = True
+    path: str = RESULTS_CSV,
+    exclude_friendlies: bool = True,
+    exclude_pre_start_year: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Full loading pipeline: read, drop excluded tournaments, split future fixtures.
 
@@ -72,5 +86,7 @@ def load_clean_matches(
     df = drop_excluded_tournaments(df)
     if exclude_friendlies:
         df = drop_friendlies(df)
+    if exclude_pre_start_year:
+        df = drop_pre_start_year(df)
     played, future = split_played_and_future(df)
     return played, future

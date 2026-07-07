@@ -4,7 +4,7 @@ played/future split is by score presence.
 """
 
 from predictor_cs.data_loading import load_clean_matches, load_results, drop_friendlies
-from predictor_cs.config import FRIENDLY_TOURNAMENT_NAME
+from predictor_cs.config import FRIENDLY_TOURNAMENT_NAME, TRAINING_START_YEAR
 
 
 def test_friendlies_excluded_by_default():
@@ -31,6 +31,18 @@ def test_played_has_scores_future_does_not():
     assert played["away_score"].notna().all()
     if len(future) > 0:
         assert future["home_score"].isna().all() or future["away_score"].isna().all()
+
+
+def test_pre_start_year_excluded_by_default():
+    played, _future = load_clean_matches()
+    assert (played["date"].dt.year >= TRAINING_START_YEAR).all()
+
+
+def test_pre_start_year_kept_when_requested():
+    played_cut, _ = load_clean_matches(exclude_pre_start_year=True)
+    played_full, _ = load_clean_matches(exclude_pre_start_year=False)
+    assert len(played_full) > len(played_cut)
+    assert (played_full["date"].dt.year < TRAINING_START_YEAR).any()
 
 
 def test_drop_friendlies_helper():
