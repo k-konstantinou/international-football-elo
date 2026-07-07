@@ -186,14 +186,10 @@ function renderResult(data) {
   document.getElementById("result-title").textContent =
     `${data.home_team} vs ${data.away_team}${titleSuffix}`;
 
-  document.getElementById("elo-home-label").textContent =
-    `${data.home_team} (${Math.round(data.home_elo)})`;
-  document.getElementById("elo-away-label").textContent =
-    `${data.away_team} (${Math.round(data.away_elo)})`;
-
-  const eloMax = Math.max(data.home_elo, data.away_elo, 1);
-  setBar("elo-home-bar", data.home_elo / eloMax);
-  setBar("elo-away-bar", data.away_elo / eloMax);
+  document.getElementById("elo-home-team").textContent = data.home_team;
+  document.getElementById("elo-away-team").textContent = data.away_team;
+  document.getElementById("elo-home-value").textContent = Math.round(data.home_elo);
+  document.getElementById("elo-away-value").textContent = Math.round(data.away_elo);
 
   setBar("p-home-bar", data.p_home_win);
   setBar("p-draw-bar", data.p_draw);

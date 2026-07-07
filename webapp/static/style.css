@@ -225,7 +225,6 @@ button:active { transform: translateY(1px); }
   border-radius: 999px;
   transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.elo-fill { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .home-fill { background: linear-gradient(90deg, #3f6fd6, var(--home)); }
 .draw-fill { background: linear-gradient(90deg, #c88b2c, var(--draw)); }
 .away-fill { background: linear-gradient(90deg, #c8443f, var(--away)); }
@@ -245,6 +244,22 @@ button:active { transform: translateY(1px); }
   flex-shrink: 0;
   min-width: 150px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Elo rating rows ---- */
+.elo-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.elo-row:last-child { border-bottom: none; }
+.elo-team { font-size: 0.95rem; font-weight: 600; }
+.elo-value {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 
 /* ---- Outcome layout: donut + bars ---- */
