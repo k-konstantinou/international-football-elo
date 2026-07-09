@@ -59,6 +59,10 @@
           <input type="checkbox" id="live-toggle">
           Match in progress
         </label>
+        <label class="checkbox">
+          <input type="checkbox" id="knockout-toggle">
+          Knockout match (no draws)
+        </label>
       </div>
       <div class="row hidden" id="live-inputs">
         <label>
@@ -95,7 +99,7 @@
       </div>
 
       <div class="section">
-        <h3>Outcome probabilities</h3>
+        <h3 id="outcome-heading">Outcome probabilities</h3>
         <div class="outcome-layout">
           <div class="donut-wrap">
             <svg id="wdl-donut" viewBox="0 0 120 120" aria-hidden="true"></svg>
@@ -103,19 +107,19 @@
           </div>
           <div class="outcome-bars">
             <div class="bar-row">
-              <span class="bar-label">Home win</span>
+              <span class="bar-label" id="p-home-label">Home win</span>
               <div class="bar-track"><div class="bar-fill home-fill" id="p-home-bar"></div></div>
               <span class="bar-pct" id="p-home-pct"></span>
               <span class="bar-band" id="p-home-band"></span>
             </div>
-            <div class="bar-row">
+            <div class="bar-row" id="draw-bar-row">
               <span class="bar-label">Draw</span>
               <div class="bar-track"><div class="bar-fill draw-fill" id="p-draw-bar"></div></div>
               <span class="bar-pct" id="p-draw-pct"></span>
               <span class="bar-band" id="p-draw-band"></span>
             </div>
             <div class="bar-row">
-              <span class="bar-label">Away win</span>
+              <span class="bar-label" id="p-away-label">Away win</span>
               <div class="bar-track"><div class="bar-fill away-fill" id="p-away-bar"></div></div>
               <span class="bar-pct" id="p-away-pct"></span>
               <span class="bar-band" id="p-away-band"></span>

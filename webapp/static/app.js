@@ -3,12 +3,23 @@ const errorBox = document.getElementById("error");
 const resultBox = document.getElementById("result");
 const liveToggle = document.getElementById("live-toggle");
 const liveInputs = document.getElementById("live-inputs");
+const knockoutToggle = document.getElementById("knockout-toggle");
 
 // Reveal the live score/minute inputs only when "Match in progress" is set,
-// and keep their labels in sync with the chosen teams.
+// and keep their labels in sync with the chosen teams. Live and knockout are
+// mutually exclusive (a knockout match can still be live, but that combined
+// case isn't built yet -- picking one turns the other off rather than
+// silently ignoring it).
 liveToggle.addEventListener("change", () => {
   liveInputs.classList.toggle("hidden", !liveToggle.checked);
+  if (liveToggle.checked) knockoutToggle.checked = false;
   syncLiveLabels();
+});
+knockoutToggle.addEventListener("change", () => {
+  if (knockoutToggle.checked) {
+    liveToggle.checked = false;
+    liveInputs.classList.add("hidden");
+  }
 });
 ["home_team", "away_team"].forEach((id) =>
   document.getElementById(id).addEventListener("change", syncLiveLabels)
@@ -30,7 +41,10 @@ function cssVar(name) {
 }
 
 // ---- W/D/L donut (inline SVG) ----
-function drawDonut(pHome, pDraw, pAway) {
+// `labels`, if given, overrides the default Home win/Draw/Away win center
+// captions (used for the knockout view, where the two outcomes are
+// "<team> advances" rather than a 90-minute result).
+function drawDonut(pHome, pDraw, pAway, labels) {
   const svg = document.getElementById("wdl-donut");
   const r = 45;
   const c = 2 * Math.PI * r;
@@ -55,10 +69,12 @@ function drawDonut(pHome, pDraw, pAway) {
     offset += s.frac;
   }
   // Center label: the single most likely outcome.
+  const defaultLabels = ["Home win", "Draw", "Away win"];
+  const [homeLabel, drawLabel, awayLabel] = labels || defaultLabels;
   const outcomes = [
-    { p: pHome, label: "Home win" },
-    { p: pDraw, label: "Draw" },
-    { p: pAway, label: "Away win" },
+    { p: pHome, label: homeLabel },
+    { p: pDraw, label: drawLabel },
+    { p: pAway, label: awayLabel },
   ].sort((a, b) => b.p - a.p);
   document.getElementById("donut-center").innerHTML =
     `<span class="donut-top">${pct(outcomes[0].p)}</span>` +
@@ -162,6 +178,10 @@ form.addEventListener("submit", async (e) => {
     lastLivePayload = null;
   }
 
+  if (knockoutToggle.checked) {
+    payload.knockout = true;
+  }
+
   await runPrediction(payload);
 });
 
@@ -179,9 +199,12 @@ document.getElementById("minute-slider").addEventListener("input", (e) => {
 
 function renderResult(data) {
   const isLive = data.pre_p_home_win !== undefined;
+  const isKnockout = data.p_home_advances !== undefined;
 
   const titleSuffix = isLive
     ? ` — LIVE ${data.current_home}-${data.current_away} at ${Math.round(data.minutes_played)}'`
+    : isKnockout
+    ? ` — ${data.date} (knockout)`
     : ` — ${data.date}`;
   document.getElementById("result-title").textContent =
     `${data.home_team} vs ${data.away_team}${titleSuffix}`;
@@ -191,12 +214,47 @@ function renderResult(data) {
   document.getElementById("elo-home-value").textContent = Math.round(data.home_elo);
   document.getElementById("elo-away-value").textContent = Math.round(data.away_elo);
 
+  document.getElementById("draw-bar-row").classList.toggle("hidden", isKnockout);
+
+  if (isKnockout) {
+    document.getElementById("outcome-heading").textContent = "Advancement probability";
+    document.getElementById("p-home-label").textContent = `${data.home_team} advances`;
+    document.getElementById("p-away-label").textContent = `${data.away_team} advances`;
+
+    setBar("p-home-bar", data.p_home_advances);
+    setBar("p-away-bar", data.p_away_advances);
+    document.getElementById("p-home-pct").textContent = pct(data.p_home_advances);
+    document.getElementById("p-away-pct").textContent = pct(data.p_away_advances);
+
+    setStageBreakdown("p-home-band", data);
+    setStageBreakdown("p-away-band", data, true);
+
+    drawDonut(data.p_home_advances, 0, data.p_away_advances,
+      [`${data.home_team} advances`, "", `${data.away_team} advances`]);
+
+    document.getElementById("xg-heading").textContent = "Expected goals (90 min)";
+    document.getElementById("xg").textContent =
+      `${data.expected_home_goals.toFixed(2)} – ${data.expected_away_goals.toFixed(2)}`;
+    document.getElementById("form-heading").textContent = "90-minute odds";
+    document.getElementById("form").textContent =
+      `W/D/L: ${pct(data.p_home_win)} / ${pct(data.p_draw)} / ${pct(data.p_away_win)}`;
+    document.getElementById("scorelines-heading").textContent = "Most likely scorelines (90 min)";
+    document.getElementById("live-curve-section").classList.add("hidden");
+
+    renderScorelines(data);
+    resultBox.classList.remove("hidden");
+    return;
+  }
+
+  document.getElementById("outcome-heading").textContent = "Outcome probabilities";
   setBar("p-home-bar", data.p_home_win);
   setBar("p-draw-bar", data.p_draw);
   setBar("p-away-bar", data.p_away_win);
   document.getElementById("p-home-pct").textContent = pct(data.p_home_win);
   document.getElementById("p-draw-pct").textContent = pct(data.p_draw);
   document.getElementById("p-away-pct").textContent = pct(data.p_away_win);
+  document.getElementById("p-home-label").textContent = "Home win";
+  document.getElementById("p-away-label").textContent = "Away win";
 
   drawDonut(data.p_home_win, data.p_draw, data.p_away_win);
 
@@ -240,6 +298,11 @@ function renderResult(data) {
     document.getElementById("live-curve-section").classList.add("hidden");
   }
 
+  renderScorelines(data);
+  resultBox.classList.remove("hidden");
+}
+
+function renderScorelines(data) {
   const tbody = document.querySelector("#scorelines tbody");
   tbody.innerHTML = "";
   for (const row of data.top_scorelines) {
@@ -252,8 +315,23 @@ function renderResult(data) {
     tr.appendChild(probCell);
     tbody.appendChild(tr);
   }
+}
 
-  resultBox.classList.remove("hidden");
+// Knockout mode: show how a team's advancement probability splits across
+// regulation / extra time / penalties in the bar-band slot. Only the home
+// side's breakdown comes back from the API directly; the away side's is
+// fully determined from it (away's regulation share is p_away_win, and the
+// penalty split is always exactly 50/50, so whatever ET/penalty mass isn't
+// home's is away's).
+function setStageBreakdown(elId, data, isAway) {
+  if (isAway) {
+    const awayEtPlusPens = data.p_draw - data.p_home_in_extra_time - data.p_home_on_penalties;
+    document.getElementById(elId).textContent =
+      `reg ${pct(data.p_away_win)} · et+pens ${pct(awayEtPlusPens)}`;
+  } else {
+    document.getElementById(elId).textContent =
+      `reg ${pct(data.p_home_in_regulation)} · et ${pct(data.p_home_in_extra_time)} · pens ${pct(data.p_home_on_penalties)}`;
+  }
 }
 
 function setKickoffDelta(elId, live, kickoff) {

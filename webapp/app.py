@@ -18,6 +18,7 @@ from predictor_cs.data_loading import load_clean_matches
 from predictor_cs.predict_match import History, load_history, predict_match
 from predictor_cs.bootstrap import run_bootstrap, predict_with_uncertainty
 from predictor_cs.in_play import predict_in_play
+from predictor_cs.knockout import predict_knockout_match
 
 # How many parametric-bootstrap replicates back the uncertainty bands. Each
 # one refits the attack/defense engine over all history, so this is the main
@@ -91,6 +92,7 @@ def api_predict():
     tier = body.get("tier", "friendly")
     include_uncertainty = bool(body.get("uncertainty", False))
     live = body.get("live")  # {"current_home", "current_away", "minute"} or None
+    knockout = bool(body.get("knockout", False))
 
     if not home_team or not away_team or not date:
         return jsonify({"error": "home_team, away_team, and date are required"}), 400
@@ -101,6 +103,9 @@ def api_predict():
 
     if live:
         return _live_response(home_team, away_team, date, neutral, tournament, live)
+
+    if knockout:
+        return _knockout_response(home_team, away_team, date, neutral, tournament)
 
     result = predict_match(
         get_history(),
@@ -146,6 +151,22 @@ def _live_response(home_team, away_team, date, neutral, tournament, live):
         home_team=home_team, away_team=away_team, date=date,
         current_home=current_home, current_away=current_away, minutes_played=minute,
         neutral=neutral, tournament=tournament, top_k=5,
+    )
+    result["top_scorelines"] = [
+        {"home_goals": h, "away_goals": a, "probability": p}
+        for (h, a), p in result["top_scorelines"]
+    ]
+    return jsonify(result)
+
+
+def _knockout_response(home_team, away_team, date, neutral, tournament):
+    """Handle a knockout-stage request: no draws possible, so return
+    P(each team advances) broken down by regulation/extra-time/penalties
+    instead of the normal 90-minute W/D/L."""
+    result = predict_knockout_match(
+        get_history(),
+        home_team=home_team, away_team=away_team, date=date,
+        neutral=neutral, tournament=tournament,
     )
     result["top_scorelines"] = [
         {"home_goals": h, "away_goals": a, "probability": p}
