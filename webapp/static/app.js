@@ -141,27 +141,36 @@ function setBand(elId, band) {
 // different minute without the user re-submitting the form.
 let lastLivePayload = null;
 
+const submitButton = form.querySelector("button[type=submit]");
+
 async function runPrediction(payload) {
   errorBox.classList.add("hidden");
-  let resp, data;
+  submitButton.disabled = true;
+  submitButton.classList.add("is-loading");
   try {
-    resp = await fetch("/api/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    data = await resp.json();
-  } catch (err) {
-    errorBox.textContent = "Request failed: " + err;
-    errorBox.classList.remove("hidden");
-    return;
+    let resp, data;
+    try {
+      resp = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      data = await resp.json();
+    } catch (err) {
+      errorBox.textContent = "Request failed: " + err;
+      errorBox.classList.remove("hidden");
+      return;
+    }
+    if (!resp.ok) {
+      errorBox.textContent = data.error || "Prediction failed.";
+      errorBox.classList.remove("hidden");
+      return;
+    }
+    renderResult(data);
+  } finally {
+    submitButton.disabled = false;
+    submitButton.classList.remove("is-loading");
   }
-  if (!resp.ok) {
-    errorBox.textContent = data.error || "Prediction failed.";
-    errorBox.classList.remove("hidden");
-    return;
-  }
-  renderResult(data);
 }
 
 form.addEventListener("submit", async (e) => {

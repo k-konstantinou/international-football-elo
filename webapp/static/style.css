@@ -147,6 +147,7 @@ input[type="checkbox"] {
 }
 
 button {
+  position: relative;
   background: linear-gradient(120deg, var(--accent), var(--accent-2));
   color: #fff;
   border: none;
@@ -161,6 +162,25 @@ button {
 }
 button:hover { filter: brightness(1.07); box-shadow: 0 8px 26px -6px var(--accent-glow); }
 button:active { transform: translateY(1px); }
+button:disabled { cursor: not-allowed; filter: none; }
+
+button.is-loading { color: transparent; }
+button.is-loading::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
 
 .hidden { display: none !important; }
 
