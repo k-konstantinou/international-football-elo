@@ -20,7 +20,7 @@ from predictor_cs.data_loading import load_clean_matches
 from predictor_cs.predict_match import History, load_history, predict_match
 from predictor_cs.bootstrap import run_bootstrap, predict_with_uncertainty
 from predictor_cs.in_play import predict_in_play
-from predictor_cs.knockout import predict_knockout_match
+from predictor_cs.knockout import predict_knockout_match, predict_live_knockout_match
 
 # How many parametric-bootstrap replicates back the uncertainty bands. Each
 # one refits the attack/defense engine over all history, so this is the main
@@ -107,6 +107,9 @@ def api_predict():
 
     tournament = TIER_CHOICES.get(tier, "Friendly")
 
+    if live and knockout:
+        return _live_knockout_response(home_team, away_team, date, neutral, tournament, live)
+
     if live:
         return _live_response(home_team, away_team, date, neutral, tournament, live)
 
@@ -160,6 +163,38 @@ def _live_response(home_team, away_team, date, neutral, tournament, live):
         home_team=home_team, away_team=away_team, date=date,
         current_home=current_home, current_away=current_away, minutes_played=minute,
         neutral=neutral, tournament=tournament, top_k=5,
+    )
+    result["top_scorelines"] = [
+        {"home_goals": h, "away_goals": a, "probability": p}
+        for (h, a), p in result["top_scorelines"]
+    ]
+    return jsonify(result)
+
+
+def _live_knockout_response(home_team, away_team, date, neutral, tournament, live):
+    """Handle a combined live + knockout request: validate the score+minute
+    inputs (extra time allowed, up to 120'), run the live knockout-
+    advancement forecast, and return it with the top scorelines
+    serialized."""
+    try:
+        current_home = int(live.get("current_home"))
+        current_away = int(live.get("current_away"))
+        minute = float(live.get("minute"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "live requires numeric current_home, current_away, and minute"}), 400
+    if current_home < 0 or current_away < 0:
+        return jsonify({"error": "scores cannot be negative"}), 400
+    if not (0 <= minute <= 120):
+        return jsonify({
+            "error": "minute must be between 0 and 120 for a knockout match "
+                     "(90 regulation + 30 extra time)"
+        }), 400
+
+    result = predict_live_knockout_match(
+        get_history(),
+        home_team=home_team, away_team=away_team, date=date,
+        current_home=current_home, current_away=current_away, minutes_played=minute,
+        neutral=neutral, tournament=tournament,
     )
     result["top_scorelines"] = [
         {"home_goals": h, "away_goals": a, "probability": p}

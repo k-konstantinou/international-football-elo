@@ -7,7 +7,7 @@ predictive validity is measured separately by validate_in_play.py.
 import numpy as np
 
 from predictor_cs.scoreline import score_matrix, outcome_probabilities
-from predictor_cs.in_play import in_play_outcome, remaining_fraction
+from predictor_cs.in_play import in_play_outcome, remaining_fraction, project_outcome
 
 
 def test_remaining_fraction_clamps():
@@ -72,3 +72,18 @@ def test_more_time_left_means_more_uncertainty():
     early = in_play_outcome(1.3, 1.3, 1, 0, minutes_played=20)
     late = in_play_outcome(1.3, 1.3, 1, 0, minutes_played=80)
     assert late.p_home_win > early.p_home_win
+
+
+def test_project_outcome_matches_in_play_outcome_via_remaining_fraction():
+    """in_play_outcome must equal project_outcome fed the same
+    remaining_fraction(t)-scaled mu -- regression guard for the
+    project_outcome extraction (knockout.py reuses project_outcome
+    directly for its extra-time-scaled remaining mu)."""
+    mu_h, mu_a, t = 1.6, 1.0, 37
+    frac = remaining_fraction(t)
+    direct = in_play_outcome(mu_h, mu_a, 1, 0, t)
+    extracted = project_outcome(mu_h * frac, mu_a * frac, 1, 0)
+    assert np.isclose(direct.p_home_win, extracted.p_home_win)
+    assert np.isclose(direct.p_draw, extracted.p_draw)
+    assert np.isclose(direct.p_away_win, extracted.p_away_win)
+    assert direct.top_scorelines == extracted.top_scorelines

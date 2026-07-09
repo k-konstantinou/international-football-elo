@@ -6,20 +6,15 @@ const liveInputs = document.getElementById("live-inputs");
 const knockoutToggle = document.getElementById("knockout-toggle");
 
 // Reveal the live score/minute inputs only when "Match in progress" is set,
-// and keep their labels in sync with the chosen teams. Live and knockout are
-// mutually exclusive (a knockout match can still be live, but that combined
-// case isn't built yet -- picking one turns the other off rather than
-// silently ignoring it).
+// and keep their labels in sync with the chosen teams. Live and knockout can
+// both be active: a knockout match can be live, in which case extra time
+// (minutes 90-120) becomes a valid minute range.
 liveToggle.addEventListener("change", () => {
   liveInputs.classList.toggle("hidden", !liveToggle.checked);
-  if (liveToggle.checked) knockoutToggle.checked = false;
   syncLiveLabels();
 });
 knockoutToggle.addEventListener("change", () => {
-  if (knockoutToggle.checked) {
-    liveToggle.checked = false;
-    liveInputs.classList.add("hidden");
-  }
+  syncMinuteMax();
 });
 ["home_team", "away_team"].forEach((id) =>
   document.getElementById(id).addEventListener("change", syncLiveLabels)
@@ -30,6 +25,18 @@ function syncLiveLabels() {
     document.getElementById("home_team").value || "Home";
   document.getElementById("live-away-label").textContent =
     document.getElementById("away_team").value || "Away";
+}
+
+// Extra time (minutes 90-120) is only a valid input when the match is also
+// a knockout tie -- a group-stage/friendly match genuinely ends at 90'.
+function syncMinuteMax() {
+  const max = knockoutToggle.checked ? 120 : 90;
+  const minuteInput = document.getElementById("minute");
+  const minuteSlider = document.getElementById("minute-slider");
+  minuteInput.max = String(max);
+  minuteSlider.max = String(max);
+  if (parseFloat(minuteInput.value) > max) minuteInput.value = String(max);
+  if (parseFloat(minuteSlider.value) > max) minuteSlider.value = String(max);
 }
 
 function pct(x) {
@@ -82,11 +89,13 @@ function drawDonut(pHome, pDraw, pAway, labels) {
 }
 
 // ---- Live win-probability curve (inline SVG) ----
-function drawWinProbCurve(curve, currentMinute) {
+// totalMinutes: the x-axis domain -- 90 for a plain live match, 120 for a
+// live knockout match (regulation + extra time).
+function drawWinProbCurve(curve, currentMinute, totalMinutes = 90) {
   const svg = document.getElementById("winprob-curve");
   const W = 340, H = 150, padL = 6, padR = 6, padTop = 8, padBot = 16;
   const plotW = W - padL - padR, plotH = H - padTop - padBot;
-  const x = (m) => padL + (m / 90) * plotW;
+  const x = (m) => padL + (m / totalMinutes) * plotW;
   const y = (p) => padTop + (1 - p) * plotH;
 
   const line = (key, color) =>
@@ -101,14 +110,15 @@ function drawWinProbCurve(curve, currentMinute) {
     svgParts.push(`<text x="${padL + 2}" y="${y(g) - 2}">${Math.round(g * 100)}%</text>`);
   }
   // x-axis minute labels.
-  for (const m of [0, 45, 90]) {
-    svgParts.push(`<text x="${x(m)}" y="${H - 4}" text-anchor="${m === 0 ? "start" : m === 90 ? "end" : "middle"}">${m}'</text>`);
+  const ticks = totalMinutes > 90 ? [0, 45, 90, totalMinutes] : [0, 45, 90];
+  for (const m of ticks) {
+    svgParts.push(`<text x="${x(m)}" y="${H - 4}" text-anchor="${m === 0 ? "start" : m === totalMinutes ? "end" : "middle"}">${m}'</text>`);
   }
   svgParts.push(line("p_home_win", cssVar("--home")));
   svgParts.push(line("p_draw", cssVar("--draw")));
   svgParts.push(line("p_away_win", cssVar("--away")));
   // "Now" marker at the current minute.
-  if (currentMinute >= 0 && currentMinute <= 90) {
+  if (currentMinute >= 0 && currentMinute <= totalMinutes) {
     svgParts.push(`<line class="now-marker" x1="${x(currentMinute)}" y1="${padTop}" x2="${x(currentMinute)}" y2="${padTop + plotH}" />`);
   }
   svg.innerHTML = svgParts.join("");
@@ -198,10 +208,16 @@ document.getElementById("minute-slider").addEventListener("input", (e) => {
 });
 
 function renderResult(data) {
-  const isLive = data.pre_p_home_win !== undefined;
+  // pre_p_home_win only exists on a plain live response; the combined
+  // live+knockout response instead carries minutes_played (which no
+  // pre-match/plain-knockout response has), so that's the discriminator
+  // that works for all four response shapes.
+  const isLive = data.minutes_played !== undefined;
   const isKnockout = data.p_home_advances !== undefined;
 
-  const titleSuffix = isLive
+  const titleSuffix = isLive && isKnockout
+    ? ` — LIVE ${data.current_home}-${data.current_away} at ${Math.round(data.minutes_played)}' (knockout)`
+    : isLive
     ? ` — LIVE ${data.current_home}-${data.current_away} at ${Math.round(data.minutes_played)}'`
     : isKnockout
     ? ` — ${data.date} (knockout)`
@@ -226,20 +242,45 @@ function renderResult(data) {
     document.getElementById("p-home-pct").textContent = pct(data.p_home_advances);
     document.getElementById("p-away-pct").textContent = pct(data.p_away_advances);
 
-    setStageBreakdown("p-home-band", data);
-    setStageBreakdown("p-away-band", data, true);
-
     drawDonut(data.p_home_advances, 0, data.p_away_advances,
       [`${data.home_team} advances`, "", `${data.away_team} advances`]);
 
-    document.getElementById("xg-heading").textContent = "Expected goals (90 min)";
-    document.getElementById("xg").textContent =
-      `${data.expected_home_goals.toFixed(2)} – ${data.expected_away_goals.toFixed(2)}`;
-    document.getElementById("form-heading").textContent = "90-minute odds";
-    document.getElementById("form").textContent =
-      `W/D/L: ${pct(data.p_home_win)} / ${pct(data.p_draw)} / ${pct(data.p_away_win)}`;
-    document.getElementById("scorelines-heading").textContent = "Most likely scorelines (90 min)";
-    document.getElementById("live-curve-section").classList.add("hidden");
+    if (isLive) {
+      setLiveStageBreakdown("p-home-band", data, false);
+      setLiveStageBreakdown("p-away-band", data, true);
+
+      document.getElementById("xg-heading").textContent = "Expected final goals";
+      document.getElementById("xg").textContent =
+        `${data.expected_final_home.toFixed(2)} – ${data.expected_final_away.toFixed(2)}`;
+      document.getElementById("form-heading").textContent = "Current score";
+      document.getElementById("form").textContent =
+        `${data.current_home}-${data.current_away}  (${Math.round(data.minutes_played)}' played)`;
+      document.getElementById("scorelines-heading").textContent =
+        data.minutes_played <= 90 ? "Most likely scorelines (rest of regulation)"
+                                   : "Most likely scorelines (rest of extra time)";
+
+      document.getElementById("live-curve-section").classList.remove("hidden");
+      document.getElementById("legend-home").textContent = data.home_team + " advances";
+      document.getElementById("legend-away").textContent = data.away_team + " advances";
+      drawWinProbCurve(data.win_prob_curve, data.minutes_played, 120);
+      const slider = document.getElementById("minute-slider");
+      slider.max = "120";
+      const nowMin = Math.round(data.minutes_played);
+      if (document.activeElement !== slider) slider.value = nowMin;
+      document.getElementById("minute-slider-val").textContent = nowMin + "'";
+    } else {
+      setStageBreakdown("p-home-band", data);
+      setStageBreakdown("p-away-band", data, true);
+
+      document.getElementById("xg-heading").textContent = "Expected goals (90 min)";
+      document.getElementById("xg").textContent =
+        `${data.expected_home_goals.toFixed(2)} – ${data.expected_away_goals.toFixed(2)}`;
+      document.getElementById("form-heading").textContent = "90-minute odds";
+      document.getElementById("form").textContent =
+        `W/D/L: ${pct(data.p_home_win)} / ${pct(data.p_draw)} / ${pct(data.p_away_win)}`;
+      document.getElementById("scorelines-heading").textContent = "Most likely scorelines (90 min)";
+      document.getElementById("live-curve-section").classList.add("hidden");
+    }
 
     renderScorelines(data);
     resultBox.classList.remove("hidden");
@@ -276,8 +317,9 @@ function renderResult(data) {
     document.getElementById("live-curve-section").classList.remove("hidden");
     document.getElementById("legend-home").textContent = data.home_team + " win";
     document.getElementById("legend-away").textContent = data.away_team + " win";
-    drawWinProbCurve(data.win_prob_curve, data.minutes_played);
+    drawWinProbCurve(data.win_prob_curve, data.minutes_played, 90);
     const slider = document.getElementById("minute-slider");
+    slider.max = "90";
     const nowMin = Math.round(data.minutes_played);
     // Don't fight the user while they're actively dragging the slider.
     if (document.activeElement !== slider) slider.value = nowMin;
@@ -331,6 +373,28 @@ function setStageBreakdown(elId, data, isAway) {
   } else {
     document.getElementById(elId).textContent =
       `reg ${pct(data.p_home_in_regulation)} · et ${pct(data.p_home_in_extra_time)} · pens ${pct(data.p_home_on_penalties)}`;
+  }
+}
+
+// Live-knockout mode: t<=90 still has a genuine "regulation" concept (same
+// field semantics as the pre-match case), so delegate to setStageBreakdown
+// unchanged. t>90 has no regulation concept left (p_home_in_regulation is
+// always 0, and data.p_draw means "still level at 120'" rather than "level
+// after 90'"), so setStageBreakdown's away-side formula (which subtracts
+// et+pens mass out of p_draw) no longer applies -- split from
+// p_away_advances directly instead.
+function setLiveStageBreakdown(elId, data, isAway) {
+  if (data.minutes_played <= 90) {
+    setStageBreakdown(elId, data, isAway);
+    return;
+  }
+  if (isAway) {
+    const awayEt = data.p_away_advances - data.p_home_on_penalties; // penalties are symmetric 50/50
+    document.getElementById(elId).textContent =
+      `et ${pct(awayEt)} · pens ${pct(data.p_home_on_penalties)}`;
+  } else {
+    document.getElementById(elId).textContent =
+      `et ${pct(data.p_home_in_extra_time)} · pens ${pct(data.p_home_on_penalties)}`;
   }
 }
 

@@ -47,23 +47,20 @@ class InPlayResult:
     top_scorelines: list
 
 
-def in_play_outcome(
-    mu_home: float,
-    mu_away: float,
+def project_outcome(
+    mu_rem_home: float,
+    mu_rem_away: float,
     current_home: int,
     current_away: int,
-    minutes_played: float,
     max_goals: int = 8,
     top_k: int = 5,
 ) -> InPlayResult:
-    """Updated final-outcome forecast given the live score and minute.
-
-    mu_home/mu_away are the PRE-match full-90-minute expected goals.
+    """Project a final-outcome forecast given goals STILL TO COME
+    (mu_rem_home/mu_rem_away, already time/rate-scaled by the caller) and
+    the current score. Pure function with no notion of "90 minutes" --
+    in_play_outcome (regulation) and knockout.py's live extra-time path
+    both reduce to this after computing their own remaining-mu.
     """
-    frac = remaining_fraction(minutes_played)
-    mu_rem_home = mu_home * frac
-    mu_rem_away = mu_away * frac
-
     # Distribution of goals STILL TO COME for each side (independent Poisson,
     # rho=0). score_matrix normalizes and truncates at max_goals.
     remaining = score_matrix(mu_rem_home, mu_rem_away, rho=0.0, max_goals=max_goals)
@@ -95,6 +92,26 @@ def in_play_outcome(
         expected_final_home=current_home + mu_rem_home,
         expected_final_away=current_away + mu_rem_away,
         top_scorelines=[((h, a), float(p)) for (h, a), p in top],
+    )
+
+
+def in_play_outcome(
+    mu_home: float,
+    mu_away: float,
+    current_home: int,
+    current_away: int,
+    minutes_played: float,
+    max_goals: int = 8,
+    top_k: int = 5,
+) -> InPlayResult:
+    """Updated final-outcome forecast given the live score and minute.
+
+    mu_home/mu_away are the PRE-match full-90-minute expected goals.
+    """
+    frac = remaining_fraction(minutes_played)
+    return project_outcome(
+        mu_home * frac, mu_away * frac, current_home, current_away,
+        max_goals=max_goals, top_k=top_k,
     )
 
 
