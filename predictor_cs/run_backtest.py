@@ -2,7 +2,7 @@
 Orchestrator: load data, run the Elo engine, walk-forward backtest the
 naive Elo-only baseline, and print a per-fold + aggregate metrics report.
 
-Run as: python -m predictor.run_backtest
+Run as: python -m predictor_cs.run_backtest
 """
 
 import numpy as np

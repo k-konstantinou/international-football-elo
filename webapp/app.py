@@ -11,6 +11,8 @@ underlying history doesn't change between requests.
 Run as: python -m webapp.app
 """
 
+import os
+
 from flask import Flask, jsonify, render_template, request
 
 from predictor_cs.config import AttackDefenseConfig
@@ -98,6 +100,10 @@ def api_predict():
         return jsonify({"error": "home_team, away_team, and date are required"}), 400
     if home_team == away_team:
         return jsonify({"error": "home_team and away_team must be different"}), 400
+    known_teams = get_teams()
+    unknown = [t for t in (home_team, away_team) if t not in known_teams]
+    if unknown:
+        return jsonify({"error": f"unknown team(s): {', '.join(unknown)}"}), 400
 
     tournament = TIER_CHOICES.get(tier, "Friendly")
 
@@ -143,8 +149,11 @@ def _live_response(home_team, away_team, date, neutral, tournament, live):
         return jsonify({"error": "live requires numeric current_home, current_away, and minute"}), 400
     if current_home < 0 or current_away < 0:
         return jsonify({"error": "scores cannot be negative"}), 400
-    if not (0 <= minute <= 120):
-        return jsonify({"error": "minute must be between 0 and 120"}), 400
+    if not (0 <= minute <= 90):
+        return jsonify({
+            "error": "minute must be between 0 and 90 -- extra time isn't modeled yet, "
+                     "so minutes past 90 would silently report a false 'match over' result"
+        }), 400
 
     result = predict_in_play(
         get_history(),
@@ -194,4 +203,4 @@ def _uncertainty_bands(home_team, away_team, date, neutral, tournament) -> dict:
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5050)
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", port=5050)

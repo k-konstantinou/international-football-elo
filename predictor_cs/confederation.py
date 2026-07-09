@@ -41,7 +41,7 @@ _COUNTRY_TO_CONFEDERATION = {
     "Slovenia": UEFA, "North Macedonia": UEFA, "Azerbaijan": UEFA,
     "German DR": UEFA, "Faroe Islands": UEFA, "Liechtenstein": UEFA, "Armenia": UEFA,
     "Moldova": UEFA, "Kazakhstan": UEFA, "San Marino": UEFA, "Belarus": UEFA,
-    "Andorra": UEFA, "Montenegro": UEFA, "Serbia": UEFA, "Gibraltar": UEFA,
+    "Andorra": UEFA, "Montenegro": UEFA, "Serbia": UEFA, "Gibraltar": UEFA, "Israel": UEFA,
     "Ireland": UEFA, "Kosovo": UEFA, "Northern Cyprus": UEFA, "Isle of Man": UEFA,
     "Bosnia and Herzegovina": UEFA, "Cyprus": UEFA, "FR Yugoslavia": UEFA,
     "Serbia and Montenegro": UEFA, "Irish Free State": UEFA, "Saarland": UEFA,
@@ -51,9 +51,12 @@ _COUNTRY_TO_CONFEDERATION = {
     # --- CONMEBOL (South America) ---
     "Brazil": CONMEBOL, "Argentina": CONMEBOL, "Chile": CONMEBOL, "Uruguay": CONMEBOL,
     "Peru": CONMEBOL, "Colombia": CONMEBOL, "Ecuador": CONMEBOL, "Paraguay": CONMEBOL,
-    "Bolivia": CONMEBOL, "Venezuela": CONMEBOL, "Guyana": CONMEBOL, "Suriname": CONMEBOL,
+    "Bolivia": CONMEBOL, "Venezuela": CONMEBOL,
 
     # --- CONCACAF (North/Central America, Caribbean) ---
+    # Guyana and Suriname are geographically in South America but are
+    # CONCACAF members, not CONMEBOL.
+    "Guyana": CONCACAF, "Suriname": CONCACAF,
     "United States": CONCACAF, "Mexico": CONCACAF, "Trinidad and Tobago": CONCACAF,
     "Jamaica": CONCACAF, "Costa Rica": CONCACAF, "Honduras": CONCACAF,
     "Canada": CONCACAF, "Curaçao": CONCACAF, "Barbados": CONCACAF,
@@ -83,7 +86,7 @@ _COUNTRY_TO_CONFEDERATION = {
     "Swaziland": CAF, "Eswatini": CAF, "Mauritania": CAF, "Lesotho": CAF,
     "Cape Verde": CAF, "Niger": CAF, "DR Congo": CAF, "Guinea-Bissau": CAF,
     "Zaïre": CAF, "Chad": CAF, "Central African Republic": CAF, "Comoros": CAF,
-    "British Guiana": CAF, "Djibouti": CAF, "Upper Volta": CAF,
+    "Djibouti": CAF, "Upper Volta": CAF,
     "São Tomé and Príncipe": CAF, "Somalia": CAF, "Eritrea": CAF,
     "South Sudan": CAF, "Dahomey": CAF, "Congo-Kinshasa": CAF,
     "Northern Rhodesia": CAF, "Southern Rhodesia": CAF, "Gold Coast": CAF,
@@ -94,7 +97,7 @@ _COUNTRY_TO_CONFEDERATION = {
     # --- AFC (Asia) ---
     "Malaysia": AFC, "Qatar": AFC, "Thailand": AFC, "United Arab Emirates": AFC,
     "South Korea": AFC, "Japan": AFC, "Singapore": AFC, "China": AFC, "India": AFC,
-    "Iran": AFC, "Bahrain": AFC, "Oman": AFC, "Jordan": AFC, "Israel": AFC,
+    "Iran": AFC, "Bahrain": AFC, "Oman": AFC, "Jordan": AFC,
     "Hong Kong": AFC, "Iraq": AFC, "Vietnam": AFC, "Lebanon": AFC,
     "Uzbekistan": AFC, "Bangladesh": AFC, "Nepal": AFC, "Syria": AFC,
     "Kuwait": AFC, "Indonesia": AFC, "Taiwan": AFC, "Vietnam Republic": AFC,
@@ -107,15 +110,21 @@ _COUNTRY_TO_CONFEDERATION = {
     "Maldives": AFC, "Manchuria": AFC, "Mandatory Palestine": AFC,
     "Timor-Leste": AFC, "Bhutan": AFC,
 
-    # --- CONMEBOL/CAF stragglers missed above ---
-    "Dutch Guyana": CONMEBOL, "Seychelles": CAF,
+    # --- CAF stragglers missed above ---
+    "Seychelles": CAF,
+
+    # --- CONCACAF: pre-independence alias for Guyana (see Former Names.csv) ---
+    "British Guiana": CONCACAF, "Dutch Guyana": CONCACAF,
 
     # --- OFC (Oceania) ---
-    "Australia": OFC, "New Zealand": OFC, "Fiji": OFC, "New Caledonia": OFC,
+    "New Zealand": OFC, "Fiji": OFC, "New Caledonia": OFC,
     "Solomon Islands": OFC, "Papua New Guinea": OFC, "Vanuatu": OFC,
     "Tahiti": OFC, "Samoa": OFC, "Western Samoa": OFC, "Tonga": OFC,
     "Cook Islands": OFC, "Northern Mariana Islands": OFC, "Palau": OFC,
     "Micronesia": OFC, "Greenland": OFC,
+
+    # --- AFC: moved from OFC in 2006 ---
+    "Australia": AFC,
 }
 # Saudi Arabia is AFC, not CAF -- correct the placeholder inserted above.
 _COUNTRY_TO_CONFEDERATION["Saudi Arabia"] = AFC

@@ -17,6 +17,19 @@ def test_known_countries():
     assert get_confederation("New Zealand") == "OFC"
 
 
+def test_current_confederation_affiliations():
+    """A few countries whose current confederation doesn't match a naive
+    geographic guess (or that have moved confederations historically) --
+    pinned explicitly since test_known_countries only spot-checks
+    unambiguous cases."""
+    assert get_confederation("Australia") == "AFC"  # moved from OFC in 2006
+    assert get_confederation("Israel") == "UEFA"  # UEFA member since 1994
+    assert get_confederation("Guyana") == "CONCACAF"  # not CONMEBOL
+    assert get_confederation("Suriname") == "CONCACAF"  # not CONMEBOL
+    assert get_confederation("British Guiana") == "CONCACAF"  # pre-1967 Guyana
+    assert get_confederation("Dutch Guyana") == "CONCACAF"  # alias for Guyana
+
+
 def test_unknown_country_is_other():
     assert get_confederation("Wakanda") == OTHER
 

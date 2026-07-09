@@ -44,6 +44,13 @@ def run_features(
     form_result = run_form_features(matches, form_config, initial_state=form_state)
     ad_result = run_attack_defense(matches, attack_defense_config, initial_state=attack_defense_state)
 
+    key_cols = ["date", "home_team", "away_team"]
+    elo_keys = elo_result.match_table[key_cols].reset_index(drop=True)
+    assert (form_result.match_table[key_cols].reset_index(drop=True) == elo_keys).all(axis=None), \
+        "form engine's row order/content diverged from the Elo engine's -- positional concat would misalign"
+    assert (ad_result.match_table[key_cols].reset_index(drop=True) == elo_keys).all(axis=None), \
+        "attack/defense engine's row order/content diverged from the Elo engine's -- positional concat would misalign"
+
     form_only_cols = form_result.match_table.drop(columns=["date", "home_team", "away_team"])
     ad_only_cols = ad_result.match_table.drop(columns=["date", "home_team", "away_team"])
     # `country` (the host country, for the confederation feature) isn't

@@ -61,7 +61,8 @@ def score_matrix(mu_home: float, mu_away: float, rho: float, max_goals: int) -> 
 
     for i in (0, 1):
         for j in (0, 1):
-            matrix[i, j] *= dc_tau(i, j, mu_home, mu_away, rho)
+            tau = max(dc_tau(i, j, mu_home, mu_away, rho), 1e-6)
+            matrix[i, j] *= tau
 
     return matrix / matrix.sum()
 
