@@ -52,6 +52,16 @@ SCHEDULES = {
         (1975, 0.45), (1990, 0.60), (2005, 0.75),
         (2015, 0.88), (2020, 0.97), (float("inf"), 1.00),
     ],
+    # E: push further still in the "trust history more" direction than D,
+    # to see whether the plateau keeps going or turns over.
+    "E_push_further": [
+        (1900, 0.10), (1925, 0.25), (1950, 0.45),
+        (1975, 0.65), (1990, 0.75), (2005, 0.85),
+        (2015, 0.92), (2020, 0.98), (float("inf"), 1.00),
+    ],
+    # F: no era discounting at all -- every match counts equally regardless
+    # of year. A single (inf, 1.0) entry means era_weight always returns 1.0.
+    "F_flat_all_ones": [(float("inf"), 1.00)],
 }
 
 
@@ -75,13 +85,18 @@ def search_best(played, schedule, n_trials, seed):
 
 def main():
     n_trials = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_TRIALS_PER_SCHEDULE
+    # Optional: extra argv entries restrict which schedules run (so re-runs
+    # adding a new candidate don't have to redo ones already tested).
+    only = set(sys.argv[2:]) if len(sys.argv) > 2 else None
+    schedules_to_run = {k: v for k, v in SCHEDULES.items() if only is None or k in only}
+
     played, _future = load_clean_matches()
 
     print(f"Jointly re-tuning hyperparameters for each era schedule "
           f"({n_trials} trials/schedule + untuned-default check)...\n")
 
     results = {}
-    for name, schedule in SCHEDULES.items():
+    for name, schedule in schedules_to_run.items():
         t0 = time.time()
         best = search_best(played, schedule, n_trials, SEED)
         elapsed = time.time() - t0
