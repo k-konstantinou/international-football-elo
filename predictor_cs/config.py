@@ -279,11 +279,12 @@ class FormConfig:
 
 # --- Walk-forward validation fold years -------------------------------------
 # 3 randomly sampled years per decade (seed=42) from the 1970s through the
-# partial 2010-2014 decade, then every year from 2015 through the last full
-# year of data. Each fold trains on an expanding window (all matches strictly
-# before the test year) and evaluates on that year only.
+# partial 2010-2014 decade, then every year from 2015 through the latest year
+# with played matches (2026 is partial: Jan to mid-Nov, incl. the World Cup).
+# Each fold trains on an expanding window (all matches strictly before the
+# test year) and evaluates on that year only.
 WALK_FORWARD_SEED = 42
 DECADE_RANGES = [(1970, 1979), (1980, 1989), (1990, 1999), (2000, 2009), (2010, 2014)]
 DECADE_SAMPLE_SIZE = 3
 DENSE_YEARS_START = 2015
-DENSE_YEARS_END = 2025  # last full year of data; 2026 is in-progress/future
+DENSE_YEARS_END = 2026  # partial year; bump when a new year of results lands
