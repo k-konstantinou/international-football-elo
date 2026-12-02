@@ -30,6 +30,9 @@ def _to_one_hot(y_true, labels=LABELS) -> np.ndarray:
 
 def log_loss(y_true, y_prob, labels=LABELS) -> float:
     """Multiclass log loss (cross-entropy). Lower is better."""
+    # Clip floating-point noise (e.g. -5.6e-17) to [0, 1]: newer scikit-learn
+    # versions reject any probability below zero.
+    y_prob = np.clip(np.asarray(y_prob, dtype=float), 0.0, 1.0)
     return sk_log_loss(y_true, y_prob, labels=labels)
 
 
