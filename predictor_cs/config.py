@@ -13,10 +13,10 @@ import re
 import pandas as pd
 
 
-# Repo root, derived from this file's own location (predictor_cs/config.py ->
-# parent is predictor_cs/, its parent is the repo root) so the pipeline works
-# wherever the repo is cloned, not just on the machine it was written on.
-DATA_DIR = str(Path(__file__).resolve().parent.parent)
+# Data folder (<repo root>/data), derived from this file's own location
+# (predictor_cs/config.py -> parent is predictor_cs/, its parent is the repo
+# root) so the pipeline works wherever the repo is cloned.
+DATA_DIR = str(Path(__file__).resolve().parent.parent / "data")
 RESULTS_CSV = f"{DATA_DIR}/International Results.csv"
 
 # Rows whose `tournament` matches this are non-national-team exhibition
