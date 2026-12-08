@@ -6,7 +6,7 @@ A statistical model that predicts **international football matches**: win/draw/l
 
 ## What it does
 
-- **Elo ratings** for every national team, with era weighting, tournament-tier weighting, goal-difference multipliers and home advantage
+- **Elo ratings** for every national team, with tournament-tier weighting, goal-difference multipliers and home advantage (tuned jointly; every match since 1950 counts equally)
 - **Form** and **attack/defence strength** features
 - **Dixon–Coles scoreline model**: expected goals for each side → full scoreline probability matrix → W/D/L and most-likely scores
 - **Knockout mode**: converts a 90-minute prediction into P(team advances), via extra time and penalties
@@ -22,15 +22,17 @@ Pooled results over **14,627 test matches** (lower is better except ROC-AUC and 
 
 | Model | Log loss | RPS | Brier | ECE | ROC-AUC | Accuracy |
 |---|---|---|---|---|---|---|
-| **Average ensemble** | **0.865** | **0.171** | **0.507** | **0.007** | **0.740** | 0.608 |
-| Multinomial logit | 0.867 | 0.171 | 0.508 | 0.012 | 0.739 | 0.606 |
-| Stacked ensemble | 0.868 | 0.171 | 0.508 | 0.015 | 0.738 | **0.609** |
-| Ordinal logit | 0.869 | 0.172 | 0.509 | 0.014 | 0.735 | 0.606 |
-| Gradient boosting | 0.870 | 0.172 | 0.511 | 0.012 | 0.735 | 0.604 |
+| **Multinomial logit** | **0.861** | 0.170 | 0.505 | 0.009 | 0.742 | 0.607 |
+| **Average ensemble** | **0.861** | **0.170** | **0.505** | 0.011 | **0.743** | **0.610** |
+| Stacked ensemble | 0.863 | 0.170 | 0.506 | 0.013 | 0.741 | 0.609 |
+| Ordinal logit | 0.864 | 0.170 | 0.506 | 0.012 | 0.738 | 0.609 |
+| Gradient boosting | 0.865 | 0.171 | 0.507 | **0.008** | 0.738 | 0.606 |
 | Dixon–Coles | 0.870 | 0.173 | 0.511 | 0.014 | 0.737 | 0.604 |
-| Naive Elo baseline | 1.083 | 0.177 | 0.525 | 0.031 | 0.685 | 0.603 |
+| Naive Elo baseline | 1.233 | 0.177 | 0.525 | 0.040 | 0.690 | 0.606 |
 
-Every feature-based model clearly beats the naive Elo baseline (fixed draw rate plus Elo expected score), and the models sit close together, which suggests most of the gain comes from the features rather than the choice of model. The simple average ensemble is the best calibrated. The web app uses the Dixon–Coles model because it also produces expected goals and scorelines.
+Every feature-based model clearly beats the naive Elo baseline (fixed draw rate plus Elo expected score), and the models sit close together, which suggests most of the gain comes from the features rather than the choice of model. The multinomial logit and the simple average ensemble are tied for best log loss. The web app uses the Dixon–Coles model because it also produces expected goals and scorelines.
+
+The Elo update weights (per-tier K, goal-margin multiplier, era weighting, home advantage) were tuned jointly on test years up to 2019 and checked once on 2020–2026 as a holdout; see `predictor_cs/tune_elo_weights.py` and the tuning note in `predictor_cs/config.py`.
 
 ## Getting started
 

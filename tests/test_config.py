@@ -5,9 +5,11 @@ home-advantage scaling.
 """
 
 import pandas as pd
+import pytest
 
 from predictor_cs.config import (
     EloConfig,
+    margin_multiplier,
     tournament_tier,
     era_weight,
     home_advantage_scale,
@@ -48,9 +50,41 @@ def test_goal_diff_multiplier():
     assert cfg.goal_diff_multiplier(0) == 1.0
     assert cfg.goal_diff_multiplier(1) == 1.0
     assert cfg.goal_diff_multiplier(-1) == 1.0  # uses abs
-    assert cfg.goal_diff_multiplier(2) == 1.5
-    assert cfg.goal_diff_multiplier(3) == (11 + 3) / 8.0
-    assert cfg.goal_diff_multiplier(5) == (11 + 5) / 8.0
+    assert cfg.goal_diff_multiplier(2) == pytest.approx(1 + cfg.margin_a)
+    assert cfg.goal_diff_multiplier(-4) == margin_multiplier(4, cfg.margin_a, cfg.margin_s)
+    # Non-decreasing in the margin.
+    vals = [cfg.goal_diff_multiplier(n) for n in range(12)]
+    assert vals == sorted(vals)
+
+
+def test_margin_multiplier_contains_world_football_elo_formula():
+    # a=0.5, s=0.25 is exactly 1 / 1.5 / (11 + n) / 8.
+    old = EloConfig(margin_a=0.5, margin_s=0.25)
+    assert old.goal_diff_multiplier(2) == 1.5
+    for n in range(3, 32):
+        assert old.goal_diff_multiplier(n) == (11 + n) / 8.0
+        assert old.goal_diff_multiplier(-n) == (11 + n) / 8.0
+
+
+def test_margin_multiplier_off_when_a_is_zero():
+    assert all(margin_multiplier(n, 0.0, 1.0) == 1.0 for n in range(-8, 9))
+
+
+def test_elo_era_weight_off_by_default(make_matches):
+    """Elo ignores era weighting unless use_era_weight is set: a 1960 match
+    moves ratings exactly as much as a 2023 one."""
+    from predictor_cs.elo import run_elo
+
+    old_match = make_matches([("1960-06-01", "A", "B", 1, 0)])
+    new_match = make_matches([("2023-06-01", "A", "B", 1, 0)])
+    cfg = EloConfig()
+    assert not cfg.use_era_weight
+    assert run_elo(old_match, cfg).final_ratings["A"] == run_elo(new_match, cfg).final_ratings["A"]
+
+    weighted = EloConfig(use_era_weight=True)
+    gain_1960 = run_elo(old_match, weighted).final_ratings["A"] - weighted.initial_rating
+    gain_2023 = run_elo(new_match, weighted).final_ratings["A"] - weighted.initial_rating
+    assert gain_1960 == pytest.approx(gain_2023 * era_weight(1960))
 
 
 def test_home_advantage_scale_covid_window():

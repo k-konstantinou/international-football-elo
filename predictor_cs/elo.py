@@ -123,7 +123,7 @@ def run_elo(
         goal_diff = row.home_score - row.away_score
         multiplier = config.goal_diff_multiplier(goal_diff)
         k = config.k_factors[tournament_tier(row.tournament)]
-        weight = era_weight(row.date.year)
+        weight = era_weight(row.date.year) if config.use_era_weight else 1.0
 
         delta = k * multiplier * weight * (actual_home - expected_home)
         new_home = home_pre + delta

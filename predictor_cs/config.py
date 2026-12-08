@@ -75,34 +75,79 @@ NO_CROWD_PERIOD_END = "2021-06-01"  # rough date most federations lifted crowd c
 NO_CROWD_HOME_ADVANTAGE_SCALE = 0.15  # residual effect: not literally 0 (some behind-closed-doors matches still had limited/local crowds)
 
 
+def margin_multiplier(goal_diff: int, a: float, s: float) -> float:
+    """Goal-margin multiplier on the Elo update: 1 for a margin of 0 or 1
+    (the scale anchor), 1 + a for a 2-goal margin, and 1 + a * (1 + s * (n - 1))
+    for n >= 3. The standard World Football Elo formula (1 / 1.5 / (11 + n) / 8)
+    is exactly a = 0.5, s = 0.25."""
+    n = abs(goal_diff)
+    if n <= 1:
+        return 1.0
+    if n == 2:
+        return 1.0 + a
+    return 1.0 + a * (1.0 + s * (n - 1))
+
+
 @dataclass(frozen=True)
 class EloConfig:
+    # --- Tuning note (2026-12) for home_advantage, k_factors, margin_a/s and
+    # use_era_weight ---------------------------------------------------------
+    # Tuned jointly by predictor_cs.tune_elo_weights: 3,300 random-search +
+    # local-refinement trials, scored on multinomial-logit walk-forward log
+    # loss over the fold years <= 2019 only. Not on Dixon-Coles: it reads
+    # only the attack/defense mu features, so no Elo parameter changes it
+    # (and the web app's served probabilities are unaffected by these).
+    # 2020-2026 was held out and scored once on the winner, then once more
+    # on these exact (rounded, era-off) values. Holdout (5,015 matches, 7
+    # folds), these values vs the previous config, paired block bootstrap
+    # over folds (validate_config approach):
+    #   multinomial logit  0.8580 -> 0.8539, 95% CI [-0.0061, -0.0021]
+    #   ordinal logit      0.8598 -> 0.8547, 95% CI [-0.0065, -0.0038]
+    #   average ensemble   0.8554 -> 0.8525, 95% CI [-0.0038, -0.0020]
+    #   gradient boosting  0.8557 -> 0.8538, 95% CI [-0.0049, +0.0006] (n.s.)
+    #   naive Elo baseline 1.123  -> 1.247  (worse: wider rating gaps push its
+    #   fixed-draw-rate probabilities into clipping; RPS/accuracy improve)
+    # Optimum is a plateau (top-10 trials within 0.00004). On the tuning
+    # folds the era weighting mattered most (Elo prefers no discounting of
+    # older matches); larger K and stronger blowout weighting helped only
+    # together with it; home advantage barely mattered (64-91 all equal).
+    # The winning era curve was 0.97-1.0 for every year, so era weighting
+    # is simply switched off for Elo (same tuning-fold score).
+    # Previous values: home_advantage 128.07, K 57.534/47.945/38.356/28.767/
+    # 19.178, margin a=0.5 s=0.25, ERA_WEIGHT_SCHEDULE applied to Elo.
+
     initial_rating: float = 1500.0
 
     # Added to the home team's rating before computing the expected score,
     # only for non-neutral-venue matches. Set to 0 to disable.
-    # Tuned value (was 100.0); see the tuning note on k_factors below.
-    home_advantage: float = 128.07
+    home_advantage: float = 84.28
 
     # K-factor per tournament importance tier. `tournament_tier()` below
-    # maps a raw tournament string to one of these keys.
-    #
-    # These are the original hand-picked tier values (60/50/40/30/20)
-    # uniformly scaled by k_scale=0.9589, the best of a 30-trial random
-    # search (predictor_cs.tune_hyperparams) whose improvement was then
-    # confirmed significant by a block-bootstrap CI over folds
-    # (predictor_cs.validate_config: pooled log loss 0.8768 -> 0.8693, 95%
-    # CI [-0.0102, -0.0043]). Adopted 2026-07. The tier RATIOS are
-    # unchanged -- only the overall learning-rate scale moved.
+    # maps a raw tournament string to one of these keys. Tuned as K for
+    # qualifiers (54.83, which carries the overall scale) times a ratio per
+    # tier: world_cup_finals 1.292, continental_finals 0.722,
+    # minor_regional 0.944. "friendly" is unused (friendlies are excluded
+    # from the data) and kept at 0.5 x qualifiers.
     k_factors: dict = field(
         default_factory=lambda: {
-            "world_cup_finals": 57.534,
-            "continental_finals": 47.945,
-            "qualifiers": 38.356,
-            "minor_regional": 28.767,
-            "friendly": 19.178,
+            "world_cup_finals": 70.83,
+            "continental_finals": 39.61,
+            "qualifiers": 54.83,
+            "minor_regional": 51.75,
+            "friendly": 27.41,
         }
     )
+
+    # Goal-margin multiplier parameters (see margin_multiplier): gives
+    # 1 / 1.35 / 2.38 / 2.90 / 3.42 for margins of 1 / 2 / 3 / 4 / 5 goals.
+    margin_a: float = 0.35
+    margin_s: float = 1.48
+
+    # Whether the Elo update is scaled by era_weight(year). Off: tuning
+    # found Elo does best counting every match since 1950 equally. The
+    # attack/defense engine still uses ERA_WEIGHT_SCHEDULE regardless (it
+    # becomes numerically unstable without it; see the 2026-07 era tests).
+    use_era_weight: bool = False
 
     # Manual rating-succession overrides: when the KEY team plays its first
     # match, its starting rating is taken from the VALUE team's rating as of
@@ -122,16 +167,8 @@ class EloConfig:
         }
     )
 
-    # Goal-difference multiplier breakpoints, standard World Football Elo
-    # formula: 1 up to a 1-goal margin, 1.5 for a 2-goal margin, and
-    # (11 + diff) / 8 beyond that.
     def goal_diff_multiplier(self, goal_diff: int) -> float:
-        diff = abs(goal_diff)
-        if diff <= 1:
-            return 1.0
-        if diff == 2:
-            return 1.5
-        return (11 + diff) / 8.0
+        return margin_multiplier(goal_diff, self.margin_a, self.margin_s)
 
 
 # Era weight: how much a match's outcome counts toward rating changes,
@@ -140,6 +177,9 @@ class EloConfig:
 # team's current strength (different eras of football, different squads,
 # managers, tactics), regardless of how well-established the teams were at
 # the time. Recent matches (2020+) count at full weight.
+#
+# Used by the attack/defense engine always, and by the Elo engine only if
+# EloConfig.use_era_weight is set (off by default since 2026-12).
 #
 # Each entry is (year_exclusive_upper_bound, weight); the first entry whose
 # bound a match's year is strictly less than applies.

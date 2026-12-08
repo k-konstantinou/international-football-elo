@@ -14,6 +14,11 @@ and the attack/defense engine (era_weight is read as a module-global inside
 config.py, so monkeypatching predictor_cs.config.ERA_WEIGHT_SCHEDULE here
 changes both without touching either engine's code).
 
+Note (2026-12): Dixon-Coles reads only the attack/defense features, so the
+2026-07 results here measured the schedule's effect on the attack/defense
+engine alone. The Elo engine no longer uses this schedule by default
+(EloConfig.use_era_weight=False; see predictor_cs.tune_elo_weights).
+
 Run as: python -m predictor_cs.validate_era_weights
 """
 
