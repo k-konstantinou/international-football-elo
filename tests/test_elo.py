@@ -98,3 +98,37 @@ def test_initial_ratings_seed_carries_in(make_matches):
     matches = make_matches([("2000-01-01", "A", "B", 0, 0, {"neutral": True})])
     result = run_elo(matches, cfg, initial_ratings={"A": 1800.0})
     assert result.match_table.iloc[0]["home_elo_pre"] == 1800.0
+
+
+def test_succession_override_not_reapplied_when_continuing(make_matches):
+    """Continuing from a previous run's ratings must give the same ratings as
+    one uninterrupted pass: an override whose cutoff was already crossed in
+    the earlier run must not reset the successor again."""
+    cfg = EloConfig()
+    matches = make_matches([
+        ("1990-05-01", "Czechoslovakia", "A", 3, 0),
+        ("1994-05-01", "Czech Republic", "A", 4, 0),  # after the 1993-11-17 cutoff
+        ("1995-05-01", "Czech Republic", "B", 5, 0),
+        ("1996-05-01", "Czech Republic", "A", 0, 1),
+    ])
+    single = run_elo(matches, cfg).match_table
+
+    first, rest = matches.iloc[:3], matches.iloc[3:].reset_index(drop=True)
+    state = run_elo(first, cfg).final_ratings
+    continued = run_elo(rest, cfg, initial_ratings=state).match_table
+
+    assert continued["home_elo_pre"].iloc[0] == single["home_elo_pre"].iloc[3]
+    # And the override itself still fires inside the slice that crosses it.
+    assert single["home_elo_pre"].iloc[1] == run_elo(matches.iloc[:1], cfg).final_ratings["Czechoslovakia"]
+
+
+def test_succession_override_applies_in_continuation_slice_that_crosses_cutoff(make_matches):
+    cfg = EloConfig()
+    matches = make_matches([
+        ("1990-05-01", "Czechoslovakia", "A", 3, 0),
+        ("1993-12-01", "Czech Republic", "A", 1, 1),
+    ])
+    single = run_elo(matches, cfg).match_table
+    state = run_elo(matches.iloc[:1], cfg).final_ratings
+    continued = run_elo(matches.iloc[1:].reset_index(drop=True), cfg, initial_ratings=state).match_table
+    assert continued["home_elo_pre"].iloc[0] == single["home_elo_pre"].iloc[1] == state["Czechoslovakia"]

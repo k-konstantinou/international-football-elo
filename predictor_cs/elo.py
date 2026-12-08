@@ -18,14 +18,24 @@ import pandas as pd
 from predictor_cs.config import EloConfig, tournament_tier, era_weight, home_advantage_scale
 
 
+class RatingState(dict):
+    """team -> rating dict that also remembers `as_of`, the date of the last
+    match it includes. run_elo uses it, when continuing from saved ratings,
+    to tell which succession overrides the earlier run already applied.
+    Behaves as a plain dict everywhere else."""
+
+    as_of: pd.Timestamp | None = None
+
+
 @dataclass
 class EloResult:
     # One row per input match, with pre-match ratings and derived fields
     # attached -- this is the feature table for downstream modeling.
     match_table: pd.DataFrame
 
-    # team -> rating, as of the last match in the input.
-    final_ratings: dict = field(default_factory=dict)
+    # team -> rating, as of the last match in the input (a RatingState,
+    # whose `as_of` is that match's date).
+    final_ratings: dict = field(default_factory=RatingState)
 
     # Optional: (date, team, opponent, rating_before, rating_after) rows,
     # one per team per match, for plotting/auditing a team's rating over
@@ -56,7 +66,7 @@ def run_elo(
     every team from `config.initial_rating`. This is how walk-forward
     validation carries a fold's trained ratings into its test year.
     """
-    ratings: dict = dict(initial_ratings) if initial_ratings else {}
+    ratings = RatingState(initial_ratings or {})
 
     # Succession overrides, sorted by cutoff date, applied at most once
     # each as we cross their date during the chronological pass.
@@ -67,6 +77,22 @@ def run_elo(
         ),
         key=lambda x: x[0],
     )
+    # When continuing from a previous run's ratings (walk-forward test year,
+    # predict_match, predict_future), every override whose cutoff that run
+    # already crossed was applied there. Re-applying it would reset the
+    # successor to the predecessor's long-frozen rating (e.g. Czech Republic
+    # back to Czechoslovakia's 1993 rating) at the start of every slice.
+    # An override is applied at the first match dated on/after its cutoff,
+    # so the earlier run applied exactly those with cutoff <= its as_of. A
+    # plain dict without as_of falls back to assuming it ran up to just
+    # before this slice's first match.
+    if initial_ratings:
+        as_of = getattr(initial_ratings, "as_of", None)
+        if as_of is not None:
+            pending_overrides = [o for o in pending_overrides if o[0] > as_of]
+        elif len(matches):
+            first_date = matches["date"].iloc[0]
+            pending_overrides = [o for o in pending_overrides if o[0] >= first_date]
     override_idx = 0
 
     rows = []
@@ -151,4 +177,7 @@ def run_elo(
             )
 
     match_table = pd.DataFrame(rows)
+    ratings.as_of = (
+        matches["date"].iloc[-1] if len(matches) else getattr(initial_ratings, "as_of", None)
+    )
     return EloResult(match_table=match_table, final_ratings=ratings, history=history)
